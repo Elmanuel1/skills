@@ -28,6 +28,9 @@ Check that every requirement can be exercised from an empty system. If nothing c
 to
 raise.
 
+For a task that moves money, go through the [transfer standards](../slim-build/references/transfers.md) and settle each
+row as asked, assumed or left out.
+
 Ask the user only what changes the result: business rules, scope, what the output looks like. Ask in one batch with the
 plan, after the research, each with a recommended answer. Decide implementation details yourself and list them.
 

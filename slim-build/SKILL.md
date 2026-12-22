@@ -41,7 +41,7 @@ do not run it twice. Plan the next slice while it runs.
 - Bad input is reported with the record and the reason. Never swallow an error or silently skip a record.
 - Money is an integer in minor units or a decimal type, never a float. Keep the currency with the amount.
 - When the system holds or moves money, follow the [ledger rules](references/ledger.md): balanced entries, never edited,
-  holds included.
+  holds included. For transfers and payments, also follow the [transfer standards](references/transfers.md).
 - Times carry a zone. Pass "now" in as a value.
 - Build a map once instead of scanning a list inside a loop. Give sorted output a tie-breaker so runs are repeatable.
 

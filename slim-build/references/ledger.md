@@ -25,6 +25,7 @@ ledger_entries      (id, ledger_transaction_id, account_id, amount, currency)   
 ```
 
 `resolves_id UNIQUE` lets the database refuse a second `POST` or `CANCEL` of a hold, and a second reversal of a post.
+Fees, conversion, partial amounts and the other transfer features are in [transfer standards](transfers.md).
 
 ## Example: a 10.00 transfer from `acc_1`
 

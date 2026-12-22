@@ -1,0 +1,62 @@
+# Transfer standards
+
+What a robust transfer service does, on top of the [ledger rules](ledger.md). In design, go through both tables: a row
+the task asks for becomes a requirement, a row it leaves open becomes a question or an assumption, and the rest is one
+line under "left out". Build only the rows that became requirements.
+
+## Always
+
+| Risk | Do |
+|---|---|
+| The same request arrives twice | A key unique per account and operation. Same body: the first transfer. Other body: refuse |
+| The same bank event arrives twice | Its id is a primary key, inserted in the same transaction as its effect |
+| Events arrive out of order | Each state accepts or refuses each event. An early one that is still true is remembered, not lost |
+| Two requests spend the same money | Lock the account row, then check available, then write |
+| Two transfers block each other | Take locks in one order everywhere: the transfer, then accounts by id |
+| An event can never apply | Refuse it with its own error and change nothing. Log it: a person may need to look |
+| Bad input | Refuse zero, negative and fractional minor units, unknown accounts and the wrong currency |
+
+## When the task asks for it
+
+| Feature | Do | Ask first |
+|---|---|---|
+| Between two of our accounts | One entry on each, no clearing account. With nobody to wait for, it needs no hold: one `MOVE` changes posted on both. Lock both accounts, by id. Refuse the same account twice | Can the receiver spend it at once? |
+| Fee | One more entry, on our own `fee_income_<currency>` account, in the `HOLD`, `POST` and `CANCEL`. Check available against amount plus fee. Store the fee on the transfer | Who pays it, and does a return give it back? |
+| Currency conversion | Two ledger transactions with the same transfer id, saved together, one per currency, through our own `fx_<currency>` accounts. Store the rate and both amounts on the transfer. Round once | Who sets the rate, how to round, and which rate a return uses? |
+| Settled for less than the hold | `POST` the smaller amount. It resolves the whole hold, so the rest is available again. Refuse more than the hold | Can the rest settle later? |
+| Partial return or refund | One `REVERSE` per return, so drop `UNIQUE` for that kind and keep the event id unique. Under the transfer's lock, refuse a total above the post | Is part of the fee returned? |
+| Hold that expires | A job writes a `CANCEL`. Only when the bank cannot still settle it | After how long? |
+| Limit per day | Add up today's holds under the account's lock, after the key lookup, so a retry is not refused | Whose midnight? Do rejected transfers count? |
+| We call the bank | Commit the transfer and an outbox row together. A worker sends it, with the transfer id as the bank's key, and never inside a transaction | Does the bank accept a key? |
+| The bank does not answer | A timeout is not a failure. Keep the hold, retry with the same key, then ask the bank for the status. Never cancel on a guess | How long before a person looks? |
+| Bank events over the internet | Check the signature on the raw body before reading it | Which scheme and secret? |
+| Matching the bank's statement | Compare it with the `POST` and `REVERSE` entries on clearing, by bank reference. Report each difference; correct it with a new ledger transaction | How often, and who acts on it? |
+
+## Example: 100.00 USD to 92.00 EUR, with a 2.00 USD fee
+
+| Ledger transaction | Entries | Sum |
+|---|---|---|
+| USD | `acc_usd` -102.00, `fx_USD` +100.00, `fee_income_USD` +2.00 | 0 |
+| EUR | `fx_EUR` -92.00, `acc_eur` +92.00 | 0 |
+
+- BAD: one ledger transaction with -100 USD and +92 EUR. It does not add up to zero, so the check has to be weakened.
+- GOOD: two, one per currency. Every ledger check stays as it is.
+
+`fx_<currency>` and `fee_income_<currency>` are shared accounts like clearing: do not store or lock their balance.
+
+## Tests for each feature
+
+The ledger checks run after every test. Add the exact amount on each account, the limit itself (the last allowed value
+and one more), the same request twice, and two at the same moment.
+
+## Sources
+
+TigerBeetle: [currency exchange](https://docs.tigerbeetle.com/coding/recipes/currency-exchange/),
+[partial post and expiry](https://docs.tigerbeetle.com/coding/two-phase-transfers/),
+[several entries](https://docs.tigerbeetle.com/coding/recipes/multi-debit-credit-transfers/).
+Stripe: [repeated requests](https://docs.stripe.com/api/idempotent_requests),
+[unknown outcomes](https://docs.stripe.com/error-low-level), [webhooks](https://docs.stripe.com/webhooks),
+[refunds](https://docs.stripe.com/refunds).
+[PostgreSQL: lock order](https://www.postgresql.org/docs/current/explicit-locking.html).
+[AWS: transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html).
+The rows on daily limits and on matching the bank's statement have no source here: research them when they are asked.
