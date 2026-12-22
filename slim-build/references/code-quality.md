@@ -19,7 +19,7 @@ requirement should land in one place.
   requirement behind it is a fault, the same as a missing one.
 - Dependencies point inward. The model imports no framework, HTTP or storage code. A service imports no web type.
 - A service uses exactly one repository, its own entity's. It reaches another entity through that entity's service. Records that
-  are always saved together, such as an account and its ledger, share one repository.
+  are always saved together, such as an order and its lines, share one repository.
 - When the starter code already has a structure, follow it.
 
 ## SOLID, as checks
