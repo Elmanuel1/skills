@@ -8,7 +8,7 @@ Use this when the system holds, moves, refunds or returns money. A report that o
 2. **Its entries add up to zero.** Money that leaves one account arrives in another. The other side of a bank transfer is
    an account of our own, such as `bank_clearing`. One currency per ledger transaction.
 3. **Nothing is edited or deleted.** A mistake, a return or a refund is a new ledger transaction that points at the first.
-4. **A hold has two phases.** `HOLD` reserves the money. Later, one `POST` or one `VOID` resolves it, never both.
+4. **A hold has two phases.** `HOLD` reserves the money. Later, one `POST` or one `CANCEL` resolves it, never both.
 5. **Available = posted - held.** Check it when the hold is made, under the account's lock.
 6. **A stored balance is a copy.** `LedgerService` alone writes it, in the same database transaction as the entries, and a
    test adds up the entries and compares. Do not store or lock a balance for a shared account such as `bank_clearing`:
@@ -23,7 +23,7 @@ ledger_transactions (id, transfer_id, kind, resolves_id UNIQUE REFERENCES ledger
 ledger_entries      (id, ledger_transaction_id, account_id, amount, currency)   -- insert only
 ```
 
-`resolves_id UNIQUE` lets the database refuse a second `POST` or `VOID` of a hold, and a second reversal of a post.
+`resolves_id UNIQUE` lets the database refuse a second `POST` or `CANCEL` of a hold, and a second reversal of a post.
 
 ## Example: a 10.00 transfer from `acc_1`
 
@@ -33,7 +33,7 @@ ledger_entries      (id, ledger_transaction_id, account_id, amount, currency)   
 | Created | `HOLD` | | `acc_1` -10.00, `bank_clearing` +10.00 | 100.00 | 10.00 | 90.00 |
 | Bank settles | `POST` | the hold | `acc_1` -10.00, `bank_clearing` +10.00 | 90.00 | 0 | 90.00 |
 | Bank returns it | `REVERSE` | the post | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
-| Or: bank rejects | `VOID` | the hold | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
+| Or: bank rejects | `CANCEL` | the hold | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
 
 Only `POST` and `REVERSE` entries count towards posted. Unresolved `HOLD` entries count towards held.
 
