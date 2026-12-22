@@ -9,11 +9,12 @@ line under "left out". Build only the rows that became requirements.
 | Risk | Do |
 |---|---|
 | The same request arrives twice | A key unique per account and operation. Same body: the first transfer. Other body: refuse |
-| The same bank event arrives twice | Its id is a primary key, inserted in the same transaction as its effect |
+| The same bank event arrives twice | The bank and its event id are one unique key, inserted in the same transaction as its effect. Two banks can use the same id |
 | Events arrive out of order | Each state accepts or refuses each event. An early one that is still true is remembered, not lost |
 | Two requests spend the same money | Lock the account row, then check available, then write |
 | Two transfers block each other | Take locks in one order everywhere: the transfer, then accounts by id |
 | An event can never apply | Refuse it with its own error and change nothing. Log it: a person may need to look |
+| A bank speaks its own language | One request type per bank turns its fields and statuses into our own event, at the edge. Several statuses can mean one event, and a step such as `PROCESSING` means none: accept it and change nothing. Refuse a status that is not known, so a money event is never lost in silence |
 | Bad input | Refuse zero, negative and fractional minor units, unknown accounts and the wrong currency |
 
 ## When the task asks for it
@@ -59,6 +60,13 @@ For 333 USD cents that became 306 EUR cents, refunded as 1, 110 and 222:
 | 110 | 111 | 101 | 102 | 102 |
 | 222 | 333 | 204 | 306 | 204 |
 | Total | | 305, a cent is lost | | 306 |
+
+## Example: two banks, one event
+
+- BAD: `/bank-events` takes our own `{"eventId","transferId","type"}`. No real bank sends that, and a second bank means
+  an `if` in the service.
+- GOOD: `NorthBankEventRequest.toEvent()` maps `COMPLETED` to `SETTLED`, `DECLINED` and `CANCELLED` to `REJECTED`, and
+  `PROCESSING` to nothing. A new bank is a new request type and its address. The states and the ledger do not change.
 
 ## Tests for each feature
 
