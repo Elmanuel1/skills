@@ -33,7 +33,7 @@ ledger_entries      (id, ledger_transaction_id, account_id, amount, currency)   
 | Created | `HOLD` | | `acc_1` -10.00, `bank_clearing` +10.00 | 100.00 | 10.00 | 90.00 |
 | Bank settles | `POST` | the hold | `acc_1` -10.00, `bank_clearing` +10.00 | 90.00 | 0 | 90.00 |
 | Bank returns it | `REVERSE` | the post | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
-| Or: bank rejects | `VOID` | the hold | none | 100.00 | 0 | 100.00 |
+| Or: bank rejects | `VOID` | the hold | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
 
 Only `POST` and `REVERSE` entries count towards posted. Unresolved `HOLD` entries count towards held.
 
@@ -60,8 +60,24 @@ public Transfer create(String idempotencyKey, TransferOrder order) {
 
 ## Tests
 
+Three checks run after every API test, in a shared `cleanup()`, and after each step of the ledger's own tests:
+
+1. All entries in the ledger add up to exactly zero, per currency.
+2. Each ledger transaction has at least two entries, in one currency, that add up to zero.
+3. Each stored balance equals its entries. Posted is the opening balance plus `POST` and `REVERSE`; held is the holds that
+   nothing resolves.
+
+```sql
+-- Checks 1 and 2: each must return no rows.
+SELECT currency FROM ledger_entries GROUP BY currency HAVING SUM(amount) <> 0;
+
+SELECT t.id FROM ledger_transactions t LEFT JOIN ledger_entries e ON e.ledger_transaction_id = t.id
+GROUP BY t.id HAVING COUNT(e.id) < 2 OR SUM(e.amount) <> 0 OR COUNT(DISTINCT e.currency) <> 1;
+```
+
+Also test:
+
 - Every kind balances to zero, and an unbalanced one is refused.
-- After any mix of events, the stored balances equal the sum of the entries.
 - Many holds at the same moment never pass the available balance.
 - A hold is resolved once, also when two events arrive at the same moment.
 
