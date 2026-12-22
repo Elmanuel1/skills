@@ -2,7 +2,7 @@
 
 def catalog = extensions.getByType(VersionCatalogsExtension).named('libs')
 def counted = sourceSets.main.output.classesDirs.asFileTree.matching {
-    exclude '**/generated/**', '**/*Application.class', '**/*Config.class', '**/config/**'
+    exclude '**/generated/**', "${basePackage.replace('.', '/')}/Application.class", '**/*Config.class', '**/config/**'
 }
 
 jacoco {

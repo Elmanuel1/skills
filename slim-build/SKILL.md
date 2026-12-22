@@ -12,10 +12,11 @@ commit. Do not start the next slice on a red test.
 the structure for the problem and SOLID as checks. Answer its "After each slice" questions before every commit. When
 time is short, drop an optional slice, not the clean-up.
 
-A new Spring Boot project starts with the `springboot-setup` skill, which turns the build checks on.
+A new Spring Boot project in Java starts with the `springboot-setup` skill, which turns the build checks
+on. Report it when it says that the commit hook is not active.
 
-Run only the slice's own tests while writing it. When a commit hook runs the full build, the commit is the full run, so
-do not run it twice. Plan the next slice while it runs.
+Run only the slice's own tests while writing it. Before the commit, and after the clean-up, the whole test suite runs
+once: by the commit hook when it runs the full build, otherwise by you. Plan the next slice while it runs.
 
 ## Code
 
@@ -54,28 +55,29 @@ do not run it twice. Plan the next slice while it runs.
 - No query inside a loop. Bind parameters; never build SQL from strings.
 - One transaction per business change, short, with no network call inside. Open it as a visible block, and make every
   method that locks or writes take the [open transaction](references/typed-states.md) as a parameter.
-- An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it.
-  A row locked by that read needs no repeat.
+- An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it. A
+  row locked by that read needs no repeat.
 - An idempotency key is unique per caller and operation: two callers can pick the same one. Take the caller from its
   login, or from the account it acts on when there is no login. The task's own words win: when it refuses the same key
   with any other body, and the account is in the body, the key is unique for the whole operation. When the lock does
   not cover every request with that key, catch the duplicate-key error from the insert and answer with the refusal, not
   `500`. Compare the amount, currency and the rest of the body, and refuse a mismatch; do not put them in the key, or a
-  changed retry acts twice.
-  Example: `acc_1` and `acc_2` both send key `inv-7` to `POST /transfers`: two transfers. `acc_1` sends `inv-7` to
-  `POST /refunds`: a refund, not a replay of the transfer. `acc_1` repeats `inv-7` on `POST /transfers`: the first
-  transfer comes back. In SQL: `UNIQUE (account_id, idempotency_key)` on `transfers`, and the same on `refunds`.
+  changed retry acts twice. Example: `acc_1` and `acc_2` both send key `inv-7` to `POST /transfers`: two transfers.
+  `acc_1` sends `inv-7` to `POST /refunds`: a refund, not a replay of the transfer. `acc_1` repeats `inv-7` on `POST
+  /transfers`: the first transfer comes back. In SQL, without a login: `UNIQUE (account_id, idempotency_key)` on
+  `transfers`, and the same on `refunds`. With a login: `UNIQUE (caller_id, idempotency_key)`, because two people can
+  share an account.
 - Let constraints hold the invariants: unique, foreign key, not null. Index what is filtered and joined on.
 
 ## Tests
 
-- Test behaviour through the public function, one requirement per test, named for what it proves:
-  `reports a transaction whose account is unknown`.
+- Test behaviour through the public function, one requirement per test, named for what it proves: `reports a
+  transaction whose account is unknown`.
 - Cover the normal case, each branch, the boundary (empty, one, tie, exact limit) and the bad input from the plan.
 - Use small hand-written data whose right answer is obvious. Assert the whole result, not only that it exists.
 - Mock only what leaves the process. No sleeps, no real clock, no network.
-- Check at least one answer on the real data by a second route, such as `jq`, a short script, or `curl` against the
-  running service.
+- Check at least one answer on the real data against a value worked out separately, with `jq` or a short script over
+  the raw data. `curl` gets the service's answer; it is not the second value.
 
 ## When the code resists
 

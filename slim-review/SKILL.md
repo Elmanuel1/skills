@@ -38,8 +38,8 @@ rest. One cause is one row, naming every check it fails:
 | # | Where | Problem | Input or change that shows it | Fix now or note |
 ```
 
-- **Fix now**: a wrong answer, a crash, a hidden failure, any safety finding the task leaves room to fix, a failed
-  design check, a requirement with no test, code that is hard to follow.
+- **Fix now**: a wrong answer, a crash, a hidden failure, a secret in the code, any other safety finding the task
+  leaves room to fix, a failed design check, a requirement with no test, code that is hard to follow.
 - **Note**: anything else goes under "With more time" in `NOTES.md`. Near the deadline, fix a failed design check only
   when it is small and the tests cover it; otherwise note it with the fix you would make.
 
@@ -50,7 +50,8 @@ When a fix needs a fact the task does not give, state the assumption, or ask if 
 
 ## Prove it
 
-Fix the findings in one pass, each wrong answer with a test that failed before the fix. Then follow `NOTES.md`,
-or the project's README when there is none, from a clean checkout: install, run, test, with
+Fix the findings in one pass, each wrong answer with a test that failed before the fix. Commit the
+fixes, or copy the folder when you may not commit, so that the clean run has them. Then follow `NOTES.md`, or the
+project's README when there is none, from a clean checkout: install, run, test, with
 build caches off (`--no-build-cache` in Gradle). Delete data left by manual checks. Report the actual output. If
 something fails or was not run, say so.

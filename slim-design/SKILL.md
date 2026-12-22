@@ -25,9 +25,8 @@ Number them `R1`, `R2`, each one testable, in the task's own words. Mark each as
 - BAD: "Handle transactions properly."
 - GOOD: "R2 (asked): total per account. R3 (assumed): a record with an unknown account is reported, not dropped."
 
-Check that every requirement can be exercised from an empty system. If nothing creates the first record, that is a gap
-to
-raise.
+When the system stores its own records, check that every requirement can be exercised from an empty one. If nothing
+creates the first record, that is a gap to raise. Records that another system supplies are not a gap.
 
 For a task that moves money, go through the transfer standards (`references/transfers.md` in the `slim-build` skill)
 and settle each row as asked, assumed or left out.

@@ -4,7 +4,7 @@
     prove-safeguards.py <project-dir> [case ...]     all cases, or only the named ones
 
 Every PMD and ArchUnit rule in the project must report a violation; a rule nothing here breaks is a failure.
-Stub org.jooq, org.mapstruct and @Transactional types stand in for libraries the project does not have.
+Stub types (jOOQ, MapStruct, @Transactional, and Spring's web and Jackson types when they are missing) stand in for libraries the project does not have.
 """
 import html
 import re
@@ -22,10 +22,29 @@ JAVA = Path("src/main/java")
 STUBS = {
     "org.jooq.DSLContext": """import java.util.function.Consumer;
         public interface DSLContext { void transaction(Consumer<DSLContext> work); void execute(); }""",
+    "org.jooq.impl.DSL": "public final class DSL { private DSL() { } public static String condition(String sql) { return sql; } }",
     "org.jooq.Record": "public interface Record { Object get(String name); void setName(String name); }",
     "org.jooq.Select": "public interface Select { Object asTable(); }",
+    "org.springframework.data.annotation.Id": """import java.lang.annotation.Retention; import java.lang.annotation.RetentionPolicy;
+        @Retention(RetentionPolicy.RUNTIME) public @interface Id { }""",
+    "org.springframework.data.repository.CrudRepository": "public interface CrudRepository { }",
+    "okhttp3.OkHttpClient": "public class OkHttpClient { }",
     "org.mapstruct.Mapper": "public @interface Mapper { }",
     "org.springframework.transaction.annotation.Transactional": "public @interface Transactional { }",
+}
+
+# Only for a project without the library, by the module that has the type.
+OPTIONAL_STUBS = {
+    "org.springframework:spring-web": {
+        "org.springframework.web.bind.annotation.RestController": """import java.lang.annotation.Retention;
+            import java.lang.annotation.RetentionPolicy;
+            @Retention(RetentionPolicy.RUNTIME) @org.springframework.stereotype.Controller public @interface RestController { }""",
+        "org.springframework.http.HttpStatus": "public enum HttpStatus { OK }",
+    },
+    "tools.jackson.core:jackson-databind": {
+        "tools.jackson.databind.json.JsonMapper": """public class JsonMapper { public static JsonMapper builder() { return new JsonMapper(); }
+            public JsonMapper build() { return this; } }""",
+    },
 }
 
 ARCHITECTURE = {
@@ -66,6 +85,13 @@ ARCHITECTURE = {
     "billing.model.Invoice": """public class Invoice { public Object status() { return org.springframework.http.HttpStatus.OK; } }""",
     "billing.RefundService": """public class RefundService { public Object refund() { return org.springframework.http.HttpStatus.OK; }
             public Object client() { return java.net.http.HttpClient.newHttpClient(); } }""",
+    "billing.PaidServiceImpl": "public class PaidServiceImpl { public boolean isPaid() { return true; } }",
+    "uncalled.Base": "public abstract class Base { public abstract void close(); public void post(String id) { } }",
+    "uncalled.UnusedService": """public class UnusedService extends Base { @Deprecated public void old() { } public void post(int id) { }
+            @org.springframework.context.event.EventListener public void listen() { } @Override public void close() { } }""",
+    "models.stored.Mapped": """public class Mapped { @org.springframework.data.annotation.Id public String id = ""; }""",
+    "models.stored.Stored": "public class Stored { public org.springframework.data.repository.CrudRepository rows() { throw new IllegalStateException(); } }",
+    "models.stored.Client": "public class Client { public okhttp3.OkHttpClient http() { throw new IllegalStateException(); } }",
     "billing.Partial": "public class Partial { public void close() { throw new UnsupportedOperationException(); } }",
     "billing.Posting": """@org.springframework.transaction.annotation.Transactional
         public class Posting { public void post(org.jooq.DSLContext db) { db.execute(); } }""",
@@ -81,8 +107,7 @@ STATIC = {
             public int branch(boolean a, boolean b) { if (a) { return 1; } else { return 2; } }
             public int nested(boolean a, boolean b) { if (a) { if (b) { return 1; } } return 2; }
             public Object table(Select s) { return s.asTable(); }
-            public String condition(String a) { return a; }
-            public String concat(String a) { return condition("id = " + a); }
+            public String concat(String a) { return org.jooq.impl.DSL.condition("id = " + a); }
             public void literal() { throw new IllegalStateException("a literal message"); }
             public OffsetDateTime now() { return OffsetDateTime.now(); }
             public void inTransaction() { dsl.transaction(tx -> dsl.execute()); }
@@ -112,6 +137,14 @@ PLAIN = {
             return "SELECT id FROM prices WHERE id IN (SELECT id FROM old_prices)"; } }"""),
     "price.Ignoring": ({"EmptyCatchBlock"}, """public class Ignoring { public void run() {
             try { Integer.parseInt("x"); } catch (NumberFormatException e) { } } }"""),
+    "price.StaticImport": ({"SqlConcatenation"}, """import static org.jooq.impl.DSL.condition;
+        public class StaticImport { public String find(String id) { return condition("id = " + id); } }"""),
+    "price.SplitNested": ({"NoSubquery"}, """public class SplitNested { public String find() {
+            return "SELECT id FROM prices WHERE id IN (" + "SELECT id FROM old_prices)"; } }"""),
+    "price.SplitWith": (set(), """public class SplitWith { public String find() {
+            return "WITH latest AS " + "(SELECT id FROM prices) SELECT id FROM latest"; }
+            public String own(String a) { return condition("id = " + a); }
+            public String condition(String a) { return a; } }"""),
     "price.CleanRepository": (set(), """public class CleanRepository { public String find() {
             return "WITH latest AS (SELECT id FROM prices) " + "SELECT id FROM latest WHERE id = :id"; }
             public String log(String id) { return "Update of " + id + " failed"; } }"""),
@@ -125,6 +158,14 @@ def write(copy, sources, package=BASE):
         path = copy / JAVA / owner.replace(".", "/") / f"{simple}.java"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"package {owner};\n\n{body.replace('{base}', BASE)}\n")
+
+
+def write_stubs(copy):
+    locked = (copy / "gradle.lockfile").read_text()
+    write(copy, STUBS, None)
+    for module, types in OPTIONAL_STUBS.items():
+        if f"{module}:" not in locked:
+            write(copy, types, None)
 
 
 def gradle(copy, *tasks):
@@ -145,7 +186,7 @@ def expect(copy, message, *tasks):
 
 
 def architecture(copy):
-    write(copy, STUBS, None)
+    write_stubs(copy)
     write(copy, ARCHITECTURE)
     _, log = gradle(copy, "test", "--tests", "*ArchitectureRulesSpec")
     reports = list((copy / "build/test-results/test").glob("*ArchitectureRulesSpec.xml"))
@@ -155,11 +196,26 @@ def architecture(copy):
     failed = {html.unescape(name) for name, body in cases if "<failure" in body}
     spec = next(copy.rglob("ArchitectureRulesSpec.groovy")).read_text()
     rules = [a or b for a, b in re.findall(r"""\.as\((?:'([^']+)'|"([^"]+)")\)""", spec)]
-    return missing(rules, failed) + ([] if len(rules) > 20 else [f"read only {len(rules)} rules from the spec"])
+    return missing(rules, failed) + precision(cases) + ([] if len(rules) > 20 else [f"read only {len(rules)} rules from the spec"])
+
+
+def precision(cases):
+    """Classes the rules must name, and classes they must leave alone."""
+    text = html.unescape("".join(body for _, body in cases))
+    called = lambda method: f"{method} is never called" in text
+    methods = {f"{BASE}.uncalled.UnusedService.{m}": expected for m, expected in (
+        ("old()", True), ("post(int)", True), ("listen()", False), ("close()", False))}
+    wrong = [f"{m}: expected {'a' if expected else 'no'} violation for an uncalled method"
+             for m, expected in methods.items() if called(m) != expected]
+    types = {f"{BASE}.models.stored.Mapped": False, f"{BASE}.models.stored.Stored": True, f"{BASE}.models.stored.Client": True}
+    model = re.search(r"The model does not depend on.*?(?=Architecture Violation|$)", text, re.S)
+    named = model[0] if model else ""
+    wrong += [f"{t}: expected {'a' if expected else 'no'} model violation" for t, expected in types.items() if (t in named) != expected]
+    return wrong + ([] if "billing.PaidServiceImpl.isPaid" in text else ["PaidServiceImpl.isPaid() is not reported"])
 
 
 def static_checks(copy):
-    write(copy, STUBS, None)
+    write_stubs(copy)
     write(copy, STATIC)
     write(copy, {name: body for name, (_, body) in PLAIN.items()})
     _, log = gradle(copy, "pmdMain", "fileSize", "spotlessCheck")
@@ -220,12 +276,19 @@ CASES = [architecture, static_checks, coverage, hook, null_check, removal, lock,
 def prove(case):
     with tempfile.TemporaryDirectory() as work:
         copy = Path(work) / PROJECT.name
-        shutil.copytree(PROJECT, copy, ignore=shutil.ignore_patterns("build", ".gradle"))
+        shutil.copytree(PROJECT, copy, ignore=shutil.ignore_patterns("build", ".gradle", ".git"))
+        # Its own repository: the .git of a linked worktree points back at the original.
+        subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+        subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=copy, check=True)
         return case.__name__, case(copy)
 
 
+asked = sys.argv[2:]
+unknown = set(asked) - {c.__name__ for c in CASES}
+if unknown:
+    sys.exit(f"Unknown case: {', '.join(sorted(unknown))}. The cases are: {', '.join(c.__name__ for c in CASES)}")
 with ThreadPoolExecutor(3) as pool:
-    results = list(pool.map(prove, [c for c in CASES if not sys.argv[2:] or c.__name__ in sys.argv[2:]]))
+    results = list(pool.map(prove, [c for c in CASES if not asked or c.__name__ in asked]))
 for name, problems in results:
     print(f"{'FAIL' if problems else 'PASS'}  {name}")
     for problem in problems:

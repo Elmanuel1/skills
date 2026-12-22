@@ -80,7 +80,10 @@
                             'lt', 'le', 'gt', 'ge', 'field', 'from', 'any', 'all')]
     [ArgumentList/*[pmd-java:typeIs('org.jooq.Select')]]
 |
-//StringLiteral[matches(replace(@ConstValue, '\sas\s+((not\s+)?materialized\s+)?\(\s*select', ' ', 'i'), '\(\s*select\s', 'i')]
+(//StringLiteral[not(parent::InfixExpression[@Operator = '+'])]
+    | //InfixExpression[@Operator = '+'][not(parent::InfixExpression[@Operator = '+'])])
+    [matches(replace(string-join(descendant-or-self::StringLiteral/@ConstValue, ''),
+                     '\sas\s+((not\s+)?materialized\s+)?\(\s*select', ' ', 'i'), '\(\s*select\s', 'i')]
 ]]></value>
             </property>
         </properties>
@@ -93,7 +96,7 @@
             <property name="xpath">
                 <value><![CDATA[
 //MethodCall[@MethodName = ('condition', 'field', 'sql', 'query', 'resultQuery')]
-    [*[1][self::ArgumentList]
+    [pmd-java:matchesSig('org.jooq.impl.DSL#_(_*)')
         or *[1][self::TypeExpression]/ClassType[@SimpleName = 'DSL']
         or *[1][pmd-java:typeIs('org.jooq.DSLContext')]]
     [ArgumentList/*[1][self::InfixExpression[@Operator = '+'] or self::MethodCall[@MethodName = ('formatted', 'format')]]]

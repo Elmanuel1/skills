@@ -5,6 +5,7 @@ import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaConstructorCall
 import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.domain.JavaMethodCall
+import com.tngtech.archunit.core.domain.JavaModifier
 import com.tngtech.archunit.core.domain.properties.CanBeAnnotated
 import com.tngtech.archunit.lang.ArchCondition
 import com.tngtech.archunit.lang.ConditionEvents
@@ -46,10 +47,6 @@ class ArchitecturePredicates {
         SERVICE.test(it) || REPOSITORY.test(it)
     }
 
-    static final DescribedPredicate<JavaClass> SERVICE_TYPE = javaClass('*Service types') {
-        it.simpleName.endsWith('Service')
-    }
-
     static final DescribedPredicate<JavaClass> SERVICE_INTERFACE = javaClass('service interfaces') {
         it.interface && it.simpleName.endsWith('Service')
     }
@@ -87,11 +84,13 @@ class ArchitecturePredicates {
         it.packageName.startsWith(BASE_PACKAGE) && it.packageName.split('\\.').any { part -> part in ['models', 'model', 'domain'] }
     }
 
-    // Spring Data's mapping annotations (@Id, @Table) are allowed on a model.
-    static final DescribedPredicate<JavaClass> OUTSIDE_THE_MODEL = javaClass('Spring, HTTP, JDBC, controllers, services or repositories') {
-        (it.packageName.startsWith('org.springframework.') && !it.packageName.startsWith('org.springframework.data.')) ||
-                ['jakarta.servlet', 'java.net.http', 'java.sql'].any { outside -> it.packageName.startsWith(outside) } ||
-                CONTROLLER.test(it) || SERVICE.test(it) || REPOSITORY.test(it)
+    // Spring Data's mapping annotations (@Id, @Table) are allowed on a model, its repositories are not.
+    static final String MAPPING_PACKAGE = /org\.springframework\.data\.(annotation|\w+\.core\.mapping)/
+
+    static final DescribedPredicate<JavaClass> OUTSIDE_THE_MODEL = javaClass('Spring, HTTP, JDBC, vendor clients, controllers, services or repositories') {
+        (it.packageName.startsWith('org.springframework.') && !(it.packageName ==~ MAPPING_PACKAGE)) ||
+                ['jakarta.servlet', 'java.sql'].any { outside -> it.packageName.startsWith(outside) } ||
+                VENDOR_CLIENT.test(it) || CONTROLLER.test(it) || SERVICE.test(it) || REPOSITORY.test(it)
     }
 
     static final List<String> CLIENT_LIBRARIES = ['java.net.http', 'okhttp3', 'retrofit2', 'org.apache.hc', 'software.amazon.awssdk',
@@ -271,14 +270,27 @@ class ArchitecturePredicates {
             @Override
             void check(JavaMethod method, ConditionEvents events) {
                 def owner = method.owner
-                def overrides = (owner.allRawInterfaces + owner.allRawSuperclasses).any { parent ->
-                    parent.methods.any { it.name == method.name && it.rawParameterTypes.size() == method.rawParameterTypes.size() }
+                def inherited = (owner.allRawInterfaces + owner.allRawSuperclasses).any { parent ->
+                    parent.methods.any { overrides(method, it) }
                 }
-                if (!overrides && method.annotations.empty && method.accessesToSelf.empty) {
+                if (!inherited && !calledByAFramework(method) && method.accessesToSelf.empty) {
                     events.add(SimpleConditionEvent.violated(method, "${method.fullName} is never called in ${method.sourceCodeLocation}"))
                 }
             }
         }
+    }
+
+    // A generic parent's parameter is its bound (Object), so a wider type counts as the same parameter.
+    static boolean overrides(JavaMethod method, JavaMethod parent) {
+        def own = method.rawParameterTypes
+        def inherited = parent.rawParameterTypes
+        method.name == parent.name && own.size() == inherited.size() &&
+                !parent.modifiers.any { it in [JavaModifier.PRIVATE, JavaModifier.STATIC] } &&
+                [own, inherited].transpose().every { mine, theirs -> mine.isAssignableTo(theirs.name) }
+    }
+
+    static boolean calledByAFramework(JavaMethod method) {
+        method.annotations.any { it.rawType.simpleName ==~ /.*Listener|Scheduled|Schedules|PostConstruct|PreDestroy|Bean|ServiceActivator/ }
     }
 
     static ArchCondition<JavaMethod> haveMoreThanOneCaller() {

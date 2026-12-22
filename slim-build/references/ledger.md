@@ -10,7 +10,10 @@ Use this when the system holds, moves, refunds or returns money. A report that o
 3. **Nothing is edited or deleted.** A mistake, a return or a refund is a new ledger transaction that points at the
    first.
 4. **A hold has two phases.** `HOLD` reserves the money. Later, one `POST` or one `CANCEL` resolves it, never both.
-5. **Available = posted - held.** Check it when the hold is made, under the account's lock.
+   It has the accounts and the currency of its hold, and never a larger amount. Build it from the stored hold, not from
+   the bank's event.
+5. **Available = posted - held.** Check it when the hold is made, under the account's lock. Held counts only the money
+   that leaves: money on its way to an account changes nothing there before the `POST`.
 6. **A stored balance is a copy.** `LedgerService` alone changes it, in the same database transaction as the entries:
    it calls `AccountService.save(tx, account)`, and nothing else does. A test adds up the entries and compares. Do not
    store or lock a balance for a shared account such as `bank_clearing`: every transfer would queue on it. Add up its
@@ -22,12 +25,14 @@ Use this when the system holds, moves, refunds or returns money. A report that o
 ## Tables
 
 ```sql
-ledger_transactions (id, transfer_id, kind, resolves_id UNIQUE REFERENCES ledger_transactions, created_at)
-ledger_entries      (id, ledger_transaction_id, account_id, amount, currency)   -- insert only
+ledger_transactions (id, transfer_id, kind, resolves_id REFERENCES ledger_transactions,
+                     settled_hold_id UNIQUE REFERENCES ledger_transactions, created_at)
+ledger_entries      (id, ledger_transaction_id, account_id, amount NOT NULL, currency NOT NULL)   -- insert only
 ```
 
-`resolves_id UNIQUE` lets the database refuse a second `POST` or `CANCEL` of a hold, and a second reversal of a post.
-Fees, conversion, partial amounts and the other transfer features are in `references/transfers.md`.
+`resolves_id` names what a transaction settles or undoes. A `POST` or `CANCEL` writes the hold in `settled_hold_id`
+too, so the database refuses a second one. A post can have several refunds: keep their sum within it under the
+transfer's lock. Fees, conversion, partial amounts and the other transfer features are in `references/transfers.md`.
 
 ## Example: a 10.00 transfer from `acc_1`
 
@@ -78,7 +83,7 @@ Three checks run after every API test, in a shared `cleanup()`, and after each s
 SELECT currency FROM ledger_entries GROUP BY currency HAVING SUM(amount) <> 0;
 
 SELECT t.id FROM ledger_transactions t LEFT JOIN ledger_entries e ON e.ledger_transaction_id = t.id
-GROUP BY t.id HAVING COUNT(e.id) < 2 OR SUM(e.amount) <> 0 OR COUNT(DISTINCT e.currency) <> 1;
+GROUP BY t.id HAVING COUNT(e.amount) < 2 OR COUNT(e.amount) <> COUNT(*) OR SUM(e.amount) <> 0 OR COUNT(DISTINCT e.currency) <> 1;
 ```
 
 Also test:

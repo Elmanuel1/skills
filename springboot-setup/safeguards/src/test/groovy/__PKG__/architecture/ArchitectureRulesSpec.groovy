@@ -66,7 +66,7 @@ class ArchitectureRulesSpec extends Specification {
                     .as('Controllers and event listeners do not depend on repositories'),
 
             noClasses().that(MODEL).should().dependOnClassesThat(OUTSIDE_THE_MODEL)
-                    .as('The model does not depend on Spring, HTTP, JDBC, controllers, services or repositories'),
+                    .as('The model does not depend on Spring, HTTP, JDBC, vendor clients, controllers, services or repositories'),
 
             noClasses().that(SERVICE).should().dependOnClassesThat(WEB)
                     .as('Services do not depend on controllers or web types'),
@@ -167,7 +167,7 @@ class ArchitectureRulesSpec extends Specification {
             classes().that(SPRING_BEAN).should(haveAtMostFiveConstructorParameters())
                     .as('Spring beans have at most 5 constructor parameters'),
 
-            noMethods().that().areDeclaredInClassesThat(SERVICE_TYPE).and().arePublic()
+            noMethods().that().areDeclaredInClassesThat(SERVICE).and().arePublic()
                     .and().haveNameMatching('(is|has|can)[A-Z].*')
                     .should().haveRawReturnType(BOOLEAN)
                     .as('Services have no isX/hasX/canX boolean methods; the model answers the question'),

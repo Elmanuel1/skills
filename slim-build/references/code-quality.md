@@ -118,5 +118,5 @@ With the tests green, and before the commit, answer these about the code just wr
    its own, through its interface?
 4. Is each public service method a whole action, with no lock or step that a caller must run in the right order?
 5. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
-6. Is there anything here that no requirement needs? Remove it.
+6. Does a requirement need everything here? Remove what none needs.
 7. Could the user explain why each class exists?

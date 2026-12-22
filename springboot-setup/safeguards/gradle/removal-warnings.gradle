@@ -1,4 +1,4 @@
-// javac has no -Werror for a single lint category, so its output is read instead: a call to an API marked for removal
+// The text before [removal] is in the machine's language. javac has no -Werror for a single lint category, so its output is read instead: a call to an API marked for removal
 // fails the compile. settings.gradle applies this script, so an edit to build.gradle does not change the class loader
 // that is part of every compileJava cache key.
 
@@ -12,7 +12,7 @@ gradle.beforeProject { project ->
             removals.delete()
             logging.addStandardErrorListener { output ->
                 output.toString().readLines()
-                        .findAll { it.startsWith(ownFiles) && it.contains('warning: [removal]') }
+                        .findAll { it.startsWith(ownFiles) && it.contains(': [removal] ') }
                         .each { removals << it + '\n' }
             }
         }

@@ -34,6 +34,9 @@ TOOLS = {
     "errorprone-core": "com.google.errorprone:error_prone_core",
     "nullaway": "com.uber.nullaway:nullaway",
 }
+KNOWN_PLUGINS = {"java", "org.springframework.boot", "io.spring.dependency-management"}
+# A target may already have these; any other file in the way could change the build that was checked.
+MAY_EXIST = {"README.md", ".gitignore", ".gitattributes"}
 SPOCK = "org.spockframework:spock-core"
 RESOLVE = ["resolveAndLockAll", "testClasses", "build", "-x", "test", "-x", "jacocoTestReport",
            "-x", "jacocoTestCoverageVerification", "--write-locks", "--write-verification-metadata", "sha256"]
@@ -85,11 +88,13 @@ def look_up(actions):
         spock = pool.submit(versions_of, CENTRAL, SPOCK)
         pins = {a: pool.submit(action_pin, a) for a in actions}
 
-        boot = initializr.result()["bootVersion"]["default"].removesuffix(".RELEASE")
+        # The safeguards are written for Spring Boot 4.
+        boot = newest([v["id"].removesuffix(".RELEASE") for v in initializr.result()["bootVersion"]["values"]], r"4(\.\d+)+")
         bom = fetch(f"{CENTRAL}/org/springframework/boot/spring-boot-dependencies/{boot}/spring-boot-dependencies-{boot}.pom")
         groovy = re.search(r"<groovy\.version>(\d+)\.", bom).group(1)
-        # Java 17, 21, 25 and every fourth release after them are long-term support.
-        java = max(v for v in (int(j["id"]) for j in initializr.result()["javaVersion"]["values"]) if v >= 17 and v % 4 == 1)
+        # Java 21, 25 and every fourth release after them are long-term support.
+        offered = [int(j["id"]) for j in initializr.result()["javaVersion"]["values"]]
+        java = max(v for v in offered if v >= 21 and v % 4 == 1)
         return {
             "gradle": gradle.result(),
             "java": str(java),
@@ -115,8 +120,14 @@ def convert_build(generated, versions, extra):
             libraries[name] = (module, name)
         return name
 
+    # The safeguards' build file replaces this one, so a plugin it does not have would be lost.
+    unknown = set(re.findall(r"^\s*id '([^']+)'", generated, re.M)) - KNOWN_PLUGINS
+    if unknown:
+        raise SystemExit(f"These dependencies need build plugins this script does not set up: {', '.join(sorted(unknown))}. "
+                         "Leave the dependency out, and add it with its plugin by hand afterwards.")
+
     properties = dict(re.findall(r"set\('(\w+)', \"([^\"]+)\"\)", generated))
-    for module, key in re.findall(r"mavenBom \"([^:\"]+:[^:\"]+):\$\{property\('(\w+)'\)\}\"", generated):
+    for module, key in re.findall(r"mavenBom \"([^:\"]+:[^:\"]+):\$\{(?:property\(')?(\w+)(?:'\))?\}\"", generated):
         platforms.append(alias(module, properties[key]))
     if len(platforms) - 1 != generated.count("mavenBom"):
         raise SystemExit("The Initializr build file imports a BOM in a form this script does not know:\n" + generated)
@@ -176,14 +187,47 @@ def add_safeguards(project, values, pins):
         shutil.copymode(source, target)
 
 
-def lock_and_checksum(target):
+def lock_and_checksum(project):
     """Runs with an empty dependency cache, because Gradle leaves artifacts that are already cached out of the checksums."""
     gradle_home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty_home:
         for shared in ("wrapper", "jdks"):
             (gradle_home / shared).mkdir(parents=True, exist_ok=True)
             (Path(empty_home) / shared).symlink_to(gradle_home / shared)
-        run("./gradlew", "-q", "--no-daemon", *RESOLVE, cwd=target, env={**os.environ, "GRADLE_USER_HOME": empty_home})
+        run("./gradlew", "-q", "--no-daemon", *RESOLVE, cwd=project, env={**os.environ, "GRADLE_USER_HOME": empty_home})
+
+
+def check_wrapper(project, checksum):
+    if checksum.strip() not in output("shasum", "-a", "256", str(project / "gradle/wrapper/gradle-wrapper.jar")):
+        raise SystemExit("The Gradle wrapper jar does not match Gradle's published checksum.")
+
+
+def check_starter_wrapper(project):
+    """Before the downloaded wrapper runs: it is Gradle's own jar, and it downloads Gradle from Gradle's own site."""
+    properties = (project / "gradle/wrapper/gradle-wrapper.properties").read_text()
+    url = re.search(r"^distributionUrl=https\\://services\.gradle\.org/distributions/gradle-([\w.-]+)-(?:bin|all)\.zip$", properties, re.M)
+    if not url:
+        raise SystemExit("The starter's wrapper does not download Gradle from services.gradle.org.")
+    check_wrapper(project, fetch(f"https://services.gradle.org/distributions/gradle-{url[1]}-wrapper.jar.sha256"))
+
+
+def generated_files(project):
+    files = (p.relative_to(project) for p in project.rglob("*") if p.is_file())
+    return [f for f in files if f.parts[0] not in (".gradle", "build", "HELP.md")]
+
+
+def turn_hook_on(target):
+    """Returns why the pre-commit hook is not active, or None when it is."""
+    if subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=target, capture_output=True).returncode != 0:
+        run("git", "init", "-q", "-b", "main", cwd=target)
+    if not (target / ".git").is_dir():
+        return "the folder is inside another git repository, or is a linked worktree of one"
+    chosen = subprocess.run(["git", "config", "--local", "core.hooksPath"], cwd=target, capture_output=True, text=True).stdout.strip()
+    own_hooks = [h.name for h in (target / ".git/hooks").glob("*") if h.suffix != ".sample"]
+    if chosen or own_hooks:
+        return f"the repository already has its own hooks ({chosen or ', '.join(own_hooks)}); call .githooks/pre-commit from them"
+    run("git", "config", "core.hooksPath", ".githooks", cwd=target)
+    return None
 
 
 def main():
@@ -208,7 +252,8 @@ def main():
     gradle = versions["gradle"]
     print(f"Spring Boot {versions['spring-boot']}, Java {versions['java']}, Gradle {gradle['version']}", flush=True)
 
-    with tempfile.TemporaryDirectory() as work:
+    # Everything is generated, locked and built in a temporary folder, so a failure leaves the target as it was.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         project = Path(work) / name
         project.mkdir()
         archive = Path(work) / "starter.tgz"
@@ -218,12 +263,12 @@ def main():
         run("curl", "-fsS", f"{INITIALIZR}/starter.tgz", "-o", str(archive),
             *(part for k, v in parameters.items() for part in ("--data-urlencode", f"{k}={v}")))
         run("tar", "-xzf", str(archive), "-C", str(project))
+        check_starter_wrapper(project)
         # The first run changes the version, the second writes the wrapper files with that version's own Gradle.
         for _ in range(2):
             run("./gradlew", "-q", "wrapper", "--gradle-version", gradle["version"],
                 "--gradle-distribution-sha256-sum", gradle["checksum"], cwd=project)
-        if gradle["wrapperChecksum"] not in output("shasum", "-a", "256", str(project / "gradle/wrapper/gradle-wrapper.jar")):
-            raise SystemExit("The Gradle wrapper jar does not match Gradle's published checksum.")
+        check_wrapper(project, gradle["wrapperChecksum"])
 
         dependencies, catalog = convert_build((project / "build.gradle").read_text(), versions, args.add)
         add_safeguards(project, {"__PACKAGE__": args.package, "__NAME__": name, "__DEPENDENCIES__": dependencies,
@@ -232,26 +277,24 @@ def main():
         # ApplicationSpec replaces the generated JUnit test.
         shutil.rmtree(project / "src/test/java")
 
-        for source in (p for p in project.rglob("*") if p.is_file()):
-            relative = source.relative_to(project)
-            if relative.parts[0] in (".gradle", "build", "HELP.md"):
-                continue
+        in_the_way = [str(f) for f in generated_files(project) if (target / f).exists() and str(f) not in MAY_EXIST]
+        if in_the_way:
+            raise SystemExit(f"{target} already has {', '.join(in_the_way)}; nothing was changed.")
+
+        lock_and_checksum(project)
+        run("./gradlew", "build", cwd=project)
+
+        for relative in generated_files(project):
             if (target / relative).exists():
                 print(f"Kept your {relative}")
                 continue
             (target / relative).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target / relative)
+            shutil.copy2(project / relative, target / relative)
 
-    if subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=target, capture_output=True).returncode != 0:
-        run("git", "init", "-q", "-b", "main", cwd=target)
-    if (target / ".git").exists():
-        run("git", "config", "core.hooksPath", ".githooks", cwd=target)
-    else:
-        print("This folder is inside another git repository, so the pre-commit hook is not active.")
-
-    lock_and_checksum(target)
-    run("./gradlew", "build", cwd=target)
+    inactive = turn_hook_on(target)
     print(f"Ready: {target}")
+    if inactive:
+        print(f"The pre-commit hook is NOT active: {inactive}.")
 
 
 if __name__ == "__main__":
