@@ -20,6 +20,8 @@ requirement should land in one place.
 - Dependencies point inward. The model imports no framework, HTTP or storage code. A service imports no web type.
 - A service uses exactly one repository, its own entity's. It reaches another entity through that entity's service.
   Records that are always saved together, such as an order and its lines, share one repository.
+- A service method is a whole action, such as `receive(event)`. When another service must call `findForUpdate`, `apply`
+  and `save` in the right order, the action is in the wrong service: move it to the one that owns the changed state.
 - When the starter code already has a structure, follow it.
 
 ## SOLID, as checks
@@ -52,6 +54,23 @@ Enforce these with architecture tests, such as ArchUnit, so that the build fails
 - a service or repository class is not an `Impl` of its own interface
 - a service uses more or less than one repository, or another entity's
 - a controller uses a repository or opens a transaction
+
+BAD: the steps of one action are public, and `BankEventService` runs them.
+
+```java
+public interface TransferService {
+    Transfer findForUpdate(DbTransaction tx, String id);
+    void apply(DbTransaction tx, BankEventType type, Transfer transfer);
+}
+```
+
+GOOD: the action is public. The lock and the state change stay inside, and `BankEventService` only records the event id.
+
+```java
+public interface TransferService {
+    void receive(BankEvent event);
+}
+```
 
 ## Example
 
@@ -96,6 +115,7 @@ With the tests green, and before the commit, answer these about the code just wr
 2. Is each rule in one place, on the type whose data it reads?
 3. Do dependencies point inward, can the rules be tested with plain values, and does each service use one repository,
    its own, through its interface?
-4. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
-5. Is there anything here that no requirement needs? Remove it.
-6. Could the user explain why each class exists?
+4. Is each public service method a whole action, with no lock or step that a caller must run in the right order?
+5. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
+6. Is there anything here that no requirement needs? Remove it.
+7. Could the user explain why each class exists?
