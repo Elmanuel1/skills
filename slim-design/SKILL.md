@@ -13,6 +13,7 @@ Produce a plan that fits on one screen, plus the research table. Write no produc
 - Look at the real data instead of guessing its shape. For a large file, sample it and compute with a short script;
   do not print it all into the conversation.
 - Check what the machine has: language version, database, network. It limits how the result can run.
+- For a new Spring Boot project, start the `springboot-setup` script in the background now. It holds no design decision.
 - When there is data, check: record count, field types, missing or null fields, duplicate ids, references that point
   nowhere, date
   formats and time zones, how money is stored, and values outside the expected set.

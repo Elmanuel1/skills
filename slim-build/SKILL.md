@@ -53,9 +53,12 @@ do not run it twice. Plan the next slice while it runs.
 - An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it.
   A row
   locked by that read needs no repeat.
-- An idempotency key is unique per caller and operation, never on its own: two callers can pick the same one. Take the
-  caller from its login, or from the account it acts on when there is no login. Compare the amount, currency and the
-  rest of the body, and refuse a mismatch; do not put them in the key, or a changed retry acts twice.
+- An idempotency key is unique per caller and operation: two callers can pick the same one. Take the caller from its
+  login, or from the account it acts on when there is no login. The task's own words win: when it refuses the same key
+  with any other body, and the account is in the body, the key is unique for the whole operation. When the lock does
+  not cover every request with that key, catch the duplicate-key error from the insert and answer with the refusal, not
+  `500`. Compare the amount, currency and the rest of the body, and refuse a mismatch; do not put them in the key, or a
+  changed retry acts twice.
   Example: `acc_1` and `acc_2` both send key `inv-7` to `POST /transfers`: two transfers. `acc_1` sends `inv-7` to
   `POST /refunds`: a refund, not a replay of the transfer. `acc_1` repeats `inv-7` on `POST /transfers`: the first
   transfer comes back. In SQL: `UNIQUE (account_id, idempotency_key)` on `transfers`, and the same on `refunds`.

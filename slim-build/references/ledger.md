@@ -10,9 +10,10 @@ Use this when the system holds, moves, refunds or returns money. A report that o
 3. **Nothing is edited or deleted.** A mistake, a return or a refund is a new ledger transaction that points at the first.
 4. **A hold has two phases.** `HOLD` reserves the money. Later, one `POST` or one `CANCEL` resolves it, never both.
 5. **Available = posted - held.** Check it when the hold is made, under the account's lock.
-6. **A stored balance is a copy.** `LedgerService` alone writes it, in the same database transaction as the entries, and a
-   test adds up the entries and compares. Do not store or lock a balance for a shared account such as `bank_clearing`:
-   every transfer would queue on it. Add up its entries when it is needed.
+6. **A stored balance is a copy.** `LedgerService` alone changes it, in the same database transaction as the entries:
+   it calls `AccountService.save(tx, account)`, and nothing else does. A test adds up the entries and compares. Do not
+   store or lock a balance for a shared account such as `bank_clearing`: every transfer would queue on it. Add up its
+   entries when it is needed.
 7. **One database transaction covers the business record and the ledger.** Open it as a visible block in the
    service method that does both, and pass the [open transaction](typed-states.md) to each write. Test that a failure in
    the second write leaves nothing of the first.
@@ -37,7 +38,8 @@ Fees, conversion, partial amounts and the other transfer features are in [transf
 | Bank returns it | `REVERSE` | the post | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
 | Or: bank rejects | `CANCEL` | the hold | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
 
-Only `POST` and `REVERSE` entries count towards posted. Unresolved `HOLD` entries count towards held.
+A move that is final at once, with no bank to wait for, is one `MOVE` and no hold. Only `POST`, `MOVE` and `REVERSE`
+entries count towards posted. Unresolved `HOLD` entries count towards held.
 
 BAD: the hold is a number changed on the account. Nothing records why, and nothing can check it.
 
@@ -67,8 +69,8 @@ Three checks run after every API test, in a shared `cleanup()`, and after each s
 
 1. All entries in the ledger add up to exactly zero, per currency.
 2. Each ledger transaction has at least two entries, in one currency, that add up to zero.
-3. Each stored balance equals its entries. Posted is the opening balance plus `POST` and `REVERSE`; held is the holds that
-   nothing resolves.
+3. Each stored balance equals its entries. Posted is the opening balance plus `POST`, `MOVE` and `REVERSE`; held is the
+   holds that nothing resolves.
 
 ```sql
 -- Checks 1 and 2: each must return no rows.

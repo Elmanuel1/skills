@@ -22,9 +22,9 @@ line under "left out". Build only the rows that became requirements.
 |---|---|---|
 | Between two of our accounts | One entry on each, no clearing account. With nobody to wait for, it needs no hold: one `MOVE` changes posted on both. Lock both accounts, by id. Refuse the same account twice | Can the receiver spend it at once? |
 | Fee | One more entry, on our own `fee_income_<currency>` account, in the `HOLD`, `POST` and `CANCEL`. Check available against amount plus fee. Store the fee on the transfer | Who pays it, and does a return give it back? |
-| Currency conversion | Two ledger transactions with the same transfer id, saved together, one per currency, through our own `fx_<currency>` accounts. Store the rate and both amounts on the transfer. Round once | Who sets the rate, how to round, and which rate a return uses? |
+| Currency conversion | Two ledger transactions with the same transfer id, saved together, one per currency, through our own `fx_<currency>` accounts. Store the rate and both amounts on the transfer. Round once, and make no entry for a side that rounds to zero | Who sets the rate, how to round, and which rate a return uses? |
 | Settled for less than the hold | `POST` the smaller amount. It resolves the whole hold, so the rest is available again. Refuse more than the hold | Can the rest settle later? |
-| Partial return or refund | One `REVERSE` per return, so drop `UNIQUE` for that kind and keep the event id unique. Under the transfer's lock, refuse a total above the post | Is part of the fee returned? |
+| Partial return or refund | A `refunds` row with its own unique key, and a `REVERSE` that names it in a `refund_id` column. `resolves_id` is then not unique for a `REVERSE`. Under the transfer's lock, refuse a total above the amount | Is part of the fee returned? What if the receiver has spent it? |
 | Hold that expires | A job writes a `CANCEL`. Only when the bank cannot still settle it | After how long? |
 | Limit per day | Add up today's holds under the account's lock, after the key lookup, so a retry is not refused | Whose midnight? Do rejected transfers count? |
 | We call the bank | Commit the transfer and an outbox row together. A worker sends it, with the transfer id as the bank's key, and never inside a transaction | Does the bank accept a key? |
@@ -42,7 +42,22 @@ line under "left out". Build only the rows that became requirements.
 - BAD: one ledger transaction with -100 USD and +92 EUR. It does not add up to zero, so the check has to be weakened.
 - GOOD: two, one per currency. Every ledger check stays as it is.
 
-`fx_<currency>` and `fee_income_<currency>` are shared accounts like clearing: do not store or lock their balance.
+`fx_<currency>` and `fee_income_<currency>` are shared accounts like clearing: do not store or lock their balance. They
+exist only in the ledger, and the API answers `404` for them, so nobody can send money from or to them.
+
+## Example: refund a converted transfer in parts
+
+Rounding each part alone loses cents. Round the running total, and return the difference:
+`returned = floor(received * refundedAfter / amount) - floor(received * refundedBefore / amount)`.
+
+For 333 USD cents that became 306 EUR cents, refunded as 1, 110 and 222:
+
+| Refund | Refunded so far | BAD: each part alone | GOOD: running total | Returned |
+|---|---|---|---|---|
+| 1 | 1 | 0 | 0 | 0 |
+| 110 | 111 | 101 | 102 | 102 |
+| 222 | 333 | 204 | 306 | 204 |
+| Total | | 305, a cent is lost | | 306 |
 
 ## Tests for each feature
 

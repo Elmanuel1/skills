@@ -25,6 +25,9 @@ limited, so spend them where they settle decisions: Design researches how establ
    the walk-through.
 4. Commit after each working slice, so there is always a version that runs.
 
+When nobody can answer, take your recommended answer, mark it assumed in `NOTES.md`, and go on. For the walk-through,
+write the questions and answers there instead.
+
 ## NOTES.md
 
 Keep it short and update it at each stage exit:

@@ -18,9 +18,8 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 3. **Run it in the background** and read the requirements meanwhile. It downloads every dependency once to checksum it,
    so it takes a few minutes. The target may already hold files such as a README; they are kept. It stops if there is
    already a build file or a `src` folder, so code written meanwhile goes in a folder outside the target.
-4. **Report** the versions it printed and that `./gradlew build` passed. Commit only when asked, with the setup as its
-   own
-   first commit.
+4. **Report** the versions it printed and that `./gradlew build` passed. Commit when asked, or when the
+   workflow you follow commits per slice, with the setup as its own first commit.
 
 ## What the script runs
 
@@ -59,6 +58,12 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 - A new dependency goes through the version catalog, then the lock command in the project's README.
 - Run the service with `./gradlew bootRun`. It picks the project's Java; a plain `java -jar` may pick an older one.
 - `JdbcClient ... .list()` returns nullable items to NullAway; end with `.stream().map(Objects::requireNonNull).toList()`.
+- A JSON body with `1.5` or `"5"` for a whole number is accepted and changed by default. To refuse it, set
+  `spring.jackson.deserialization.accept-float-as-int: false` and
+  `spring.jackson.mapper.allow-coercion-of-scalars: false`.
+- H2 in a file can lose about a second of commits on a power cut, and a lock wait fails after 1 second. When that
+  matters, add `;WRITE_DELAY=0;LOCK_TIMEOUT=10000` to its URL.
+- An annotation that controllers share, such as the checks on a header, goes in `config`.
 - Asking Initializr for `h2` also adds its web console. Remove that dependency and lock again unless it is needed.
 - `./gradlew spotlessApply` fixes formatting. `./gradlew test` is the quick loop; `./gradlew build` is the full check.
 
