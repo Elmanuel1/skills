@@ -1,0 +1,46 @@
+plugins {
+    id 'java'
+    id 'groovy'
+    id 'jacoco'
+    id 'pmd'
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spotless)
+    alias(libs.plugins.errorprone)
+}
+
+group = basePackage
+version = '0.0.1'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(libs.versions.java.get().toInteger())
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-parameters']
+}
+
+dependencies {
+__DEPENDENCIES__
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'architecture.basePackage', basePackage
+    testLogging {
+        events 'failed', 'skipped'
+        exceptionFormat = 'full'
+    }
+}
+
+apply from: 'gradle/dependency-locking.gradle'
+apply from: 'gradle/nullaway.gradle'
+apply from: 'gradle/pmd.gradle'
+apply from: 'gradle/file-size.gradle'
+apply from: 'gradle/spotless.gradle'
+apply from: 'gradle/coverage.gradle'

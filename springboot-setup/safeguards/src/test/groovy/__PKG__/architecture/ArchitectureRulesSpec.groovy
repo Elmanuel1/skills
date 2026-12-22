@@ -1,0 +1,138 @@
+package __PACKAGE__.architecture
+
+import com.tngtech.archunit.core.domain.JavaClasses
+import com.tngtech.archunit.core.domain.JavaModifier
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import com.tngtech.archunit.lang.ArchCondition
+import com.tngtech.archunit.lang.ArchRule
+import spock.lang.Shared
+import spock.lang.Specification
+
+import static com.tngtech.archunit.base.DescribedPredicate.not
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods
+import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_THROW_GENERIC_EXCEPTIONS
+import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION
+import static com.tngtech.archunit.library.GeneralCodingRules.OLD_DATE_AND_TIME_CLASSES_SHOULD_NOT_BE_USED
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
+import static __PACKAGE__.architecture.ArchitecturePredicates.*
+
+// The package layout is <base>.<feature>, with exceptions in <base>.exception.
+class ArchitectureRulesSpec extends Specification {
+
+    static final String CRUD_VERBS = '(find|insert|update|upsert|save|delete|exists|count)([A-Z0-9].*)?'
+
+    @Shared
+    JavaClasses production = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages(BASE_PACKAGE)
+            .that(not(GENERATED)).that(not(MAPSTRUCT_IMPLEMENTATION))
+
+    def "imports the production classes"() {
+        expect:
+        production.contain("${BASE_PACKAGE}.Application")
+    }
+
+    def "#rule.description"() {
+        when:
+        rule.allowEmptyShould(true).check(production)
+
+        then:
+        noExceptionThrown()
+
+        where:
+        rule << RULES
+    }
+
+    static final List<ArchRule> RULES = [
+            noClasses().that(CONTROLLER).or(EVENT_CONSUMER)
+                    .should().dependOnClassesThat(REPOSITORY)
+                    .as('Controllers and event listeners do not depend on repositories'),
+
+            methods().that().areDeclaredInClassesThat(REPOSITORY).and().arePublic()
+                    .and().doNotHaveModifier(JavaModifier.SYNTHETIC).and().doNotHaveModifier(JavaModifier.BRIDGE)
+                    .should().haveNameMatching(CRUD_VERBS)
+                    .as('Public repository methods are named find/insert/update/upsert/save/delete/exists/count'),
+
+            classes().that(REPOSITORY).should(notDependOnServicesOrOtherRepositories())
+                    .as('Repositories do not depend on services or other repositories'),
+
+            classes().should(notUseAnotherFeaturesRepository())
+                    .as("A feature reaches another feature's data through that feature's service, never its repository"),
+
+            classes().that(REPOSITORY_NAMED_OR_PLACED).should(beNamedForOneEntity('Repository'))
+                    .as('A class in a repository package, or named for one, is <Entity>Repository or <Entity>RepositoryImpl with a singular entity'),
+
+            classes().that(SERVICE_NAMED_OR_PLACED).should(beNamedForOneEntity('Service'))
+                    .as('A class in a service package, or named for one, is <Entity>Service or <Entity>ServiceImpl with a singular entity'),
+
+            classes().that(REPOSITORY).should(haveOneVersionOfEachMethod())
+                    .as('Repositories declare each method once, not with and without a DSLContext'),
+
+            methods().that().arePrivate()
+                    .and().doNotHaveModifier(JavaModifier.SYNTHETIC).and().doNotHaveModifier(JavaModifier.BRIDGE)
+                    .should(haveMoreThanOneCaller())
+                    .as('A private method called from one place is inlined into its caller'),
+
+            slices().matching("${BASE_PACKAGE}.(*)..").should().beFreeOfCycles()
+                    .as('Feature packages have no dependency cycles'),
+
+            noMethods().that().areDeclaredInClassesThat(REPOSITORY).and().arePublic().should().haveNameMatching('.*OrNull')
+                    .as('No *OrNull repository methods; a lookup that may miss returns Optional'),
+
+            noMethods().that().haveName('findById').should().haveRawReturnType(Optional)
+                    .as('findById returns the entity and throws when it is missing'),
+
+            noClasses().that(IN_SERVICE_PACKAGE)
+                    .should().callConstructorWhere(RECORD_CONSTRUCTOR)
+                    .orShould().callMethodWhere(RECORD_SETTER)
+                    .as('Services do not build or set jOOQ records; mappers do'),
+
+            classes().that(DEPENDS_ON_DSL_CONTEXT).should(notUseTransactional())
+                    .as('No @Transactional in classes that use DSLContext'),
+
+            noMethods().that().areDeclaredInClassesThat(SERVICE_INTERFACE).should(ArchCondition.from(TAKES_DSL_CONTEXT))
+                    .as('Service interface methods do not take a DSLContext'),
+
+            NO_CLASSES_SHOULD_USE_FIELD_INJECTION.as('No field injection (@Autowired, @Value, @Inject, @Resource)'),
+
+            classes().that().haveSimpleNameEndingWith('Impl')
+                    .should().haveNameMatching('.*(Service|Repository)Impl')
+                    .as('The Impl suffix is only for *ServiceImpl and *RepositoryImpl'),
+
+            noFields().should().haveRawType(IMPL_CLASS)
+                    .as('No fields typed with an *Impl class'),
+
+            classes().should(notUseValueAnnotation())
+                    .as('No @Value on constructors or methods, use @ConfigurationProperties'),
+
+            NO_CLASSES_SHOULD_THROW_GENERIC_EXCEPTIONS.as('No Throwable, Exception or RuntimeException thrown raw'),
+
+            classes().that().areAssignableTo(Throwable).should().resideInAPackage("${BASE_PACKAGE}.exception..")
+                    .as('Exceptions live in the exception package'),
+
+            OLD_DATE_AND_TIME_CLASSES_SHOULD_NOT_BE_USED.as('java.time, not Date, Calendar or java.sql time types'),
+
+            classes().should(notInjectClock())
+                    .as('No injected java.time.Clock; the caller reads the time once and passes it down'),
+
+            classes().that().areAnnotatedWith(MAPSTRUCT_MAPPER).should().beInterfaces()
+                    .as('MapStruct mappers are interfaces'),
+
+            classes().that(SPRING_BEAN).should(haveAtMostTenConstructorParameters())
+                    .as('Spring beans have at most 10 constructor parameters'),
+
+            noMethods().that().areDeclaredInClassesThat(SERVICE_TYPE).and().arePublic()
+                    .and().haveNameMatching('(is|has|can)[A-Z].*')
+                    .should().haveRawReturnType(BOOLEAN)
+                    .as('Services have no isX/hasX/canX boolean methods; the model answers the question'),
+
+            noClasses().that(not(MAPPER))
+                    .should().dependOnClassesThat().resideInAPackage('tools.jackson..')
+                    .as('Jackson (tools.jackson) is used only in mappers: a class named *Mapper or *Mappers, or a mapper package'),
+    ]
+}

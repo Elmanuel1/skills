@@ -8,6 +8,8 @@ description: Write the code and its tests for an approved small plan, one workin
 For each slice: write a test for the requirement, write the least code that passes it, run the tests, commit. Do not
 start the next slice on a red test.
 
+A new Spring Boot project starts with the `springboot-setup` skill, which turns the build checks on.
+
 ## Code
 
 1. **Search first.** Use what the starter code or standard library already has before writing a helper.
@@ -34,7 +36,7 @@ start the next slice on a red test.
 
 - No query inside a loop. Bind parameters; never build SQL from strings.
 - One transaction per business change, short, with no network call inside.
-- An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 rows means someone else changed it.
+- An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it.
 - Let constraints hold the invariants: unique, foreign key, not null. Index what is filtered and joined on.
 
 ## Tests

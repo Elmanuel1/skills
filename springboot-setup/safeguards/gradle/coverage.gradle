@@ -1,0 +1,35 @@
+// Line coverage stays at or above 80%. Start-up and configuration classes do not count.
+
+def catalog = extensions.getByType(VersionCatalogsExtension).named('libs')
+def counted = sourceSets.main.output.classesDirs.asFileTree.matching {
+    exclude '**/generated/**', '**/*Application.class', '**/*Config.class', '**/config/**'
+}
+
+jacoco {
+    toolVersion = catalog.findVersion('jacoco').get().requiredVersion
+}
+
+tasks.named('jacocoTestReport') {
+    dependsOn 'test'
+    classDirectories.setFrom(counted)
+    reports {
+        xml.required = true
+    }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn 'test'
+    classDirectories.setFrom(counted)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('test') { finalizedBy 'jacocoTestReport' }
+tasks.named('check') { dependsOn 'jacocoTestCoverageVerification' }

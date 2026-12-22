@@ -1,0 +1,57 @@
+---
+name: springboot-setup
+description: Set up a new Spring Boot project with Gradle and every build safeguard on from the first commit. Use when asked to set up, create, start, scaffold or bootstrap a Spring Boot (or Spring, or Java Gradle) project, service, API or command-line app. Generates it with commands and looks every version up at run time.
+---
+
+# Spring Boot setup
+
+Run the script. Do not write a build file, wrapper or version by hand, and do not take a version from memory.
+
+```bash
+python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package> --deps web,validation,actuator,lombok
+```
+
+1. **Pick the package** from the repo or the request. The last part of `<target-dir>` becomes the project name.
+2. **Pick the dependencies.** `--deps` takes Spring Initializr ids; `curl -s https://start.spring.io` lists them. Add
+   only what the task needs. A library the Spring Boot BOM manages but Initializr does not list goes in `--add`.
+   A command-line task that reads JSON: `--deps lombok --add org.springframework.boot:spring-boot-starter-jackson`.
+3. **Run it in the background** and read the requirements meanwhile. It downloads every dependency once to checksum it,
+   so it takes a few minutes. The target may already hold files such as a README; they are kept. It stops if there is
+   already a build file or a `src` folder.
+4. **Report** the versions it printed and that `./gradlew build` passed. Commit only when asked.
+
+## What the script runs
+
+- Spring Initializr generates the project with its default Spring Boot release and the newest long-term-support Java.
+- `./gradlew wrapper` writes the wrapper for the current Gradle release, with its published checksum.
+- Spotless, PMD, NullAway, Error Prone, JaCoCo, ArchUnit, Spock and the CI actions are looked up and set to their
+  newest stable release. All versions land in `gradle/libs.versions.toml`.
+- `./gradlew resolveAndLockAll ... --write-locks --write-verification-metadata sha256` writes the lockfile and checksums.
+- `git config core.hooksPath .githooks` turns on the pre-commit build, then `./gradlew build` proves the project is green.
+
+## What then fails the build
+
+| Safeguard | Fails on |
+|---|---|
+| Locking and verification | a dependency that is not locked and checksummed |
+| NullAway | a possible null dereference |
+| Removal warnings | a call to an API marked for removal |
+| PMD | `else`, nested `if`, swallowed exceptions, SQL built from strings, subqueries, dead code |
+| ArchUnit | broken layering, feature cycles, field injection, `@Value`, generic exceptions, misplaced names |
+| File size | a production file over 200 lines, not counting package and import lines |
+| JaCoCo | line coverage under 80% |
+| Spotless | unused imports, trailing whitespace |
+| Pre-commit hook and CI | any of the above; CI also blocks fixable HIGH and CRITICAL vulnerabilities |
+
+## Working in the project
+
+- **Fix the code, never the safeguard.** No suppression, exclusion, raised limit or `--no-verify` without asking.
+- Packages are `<base>.<feature>`, and exceptions live in `<base>.exception`.
+- A new dependency goes through the version catalog, then the lock command in the project's README.
+- `./gradlew spotlessApply` fixes formatting. `./gradlew test` is the quick loop; `./gradlew build` is the full check.
+
+After changing this skill, prove that every safeguard still fires:
+
+```bash
+python3 <this skill's folder>/evals/prove-safeguards.py <a project the script made>
+```

@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="house-rules"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>The coding rules a source scan can see. Any violation fails ./gradlew pmdMain.</description>
+
+    <rule name="StringFormat" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="use &quot;...&quot;.formatted(...) instead of String.format(...)">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//MethodCall[pmd-java:matchesSig('java.lang.String#format(_*)')]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="JooqGetByName" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="use the typed accessor (record.getVersion()), not record.get(&quot;version&quot;)">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//MethodCall[@MethodName = ('get', 'getValue')]
+    [ArgumentList/*[1][self::StringLiteral]]
+    [*[1][pmd-java:typeIs('org.jooq.Record')]]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="ManualBlankCheck" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="use StringUtils.hasText(...) instead of a manual null/blank check">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//MethodCall[@MethodName = 'isEmpty'][MethodCall[@MethodName = ('trim', 'strip')]]
+|
+//InfixExpression[@Operator = '&&']
+    [InfixExpression[@Operator = '!='][NullLiteral]]
+    [UnaryExpression[@Operator = '!']/MethodCall[@MethodName = 'isEmpty'][*[1][pmd-java:typeIs('java.lang.String')]]]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="NoElse" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="no else; return early instead">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//IfStatement[@Else = true()]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/design.xml/AvoidDeeplyNestedIfStmts"
+          message="no if inside an if; use guards or a transition table">
+        <priority>3</priority>
+        <properties>
+            <property name="problemDepth" value="2"/>
+        </properties>
+    </rule>
+
+    <rule name="NoSubquery" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="No subqueries (asTable, EXISTS, IN select, scalar subselect); use a join, DISTINCT ON or UPDATE ... FROM">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//MethodCall[@MethodName = 'asTable']
+|
+//MethodCall[@MethodName = ('exists', 'notExists', 'in', 'notIn', 'eq', 'equal', 'ne', 'notEqual',
+                            'lt', 'le', 'gt', 'ge', 'field', 'from', 'any', 'all')]
+    [ArgumentList/*[pmd-java:typeIs('org.jooq.Select')]]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="SqlConcatenation" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="plain SQL is built by concatenation; bind values with {0} and DSL.val(...)">
+        <priority>2</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//MethodCall[@MethodName = ('condition', 'field', 'sql', 'query', 'resultQuery')]
+    [*[1][self::ArgumentList]
+        or *[1][self::TypeExpression]/ClassType[@SimpleName = 'DSL']
+        or *[1][pmd-java:typeIs('org.jooq.DSLContext')]]
+    [ArgumentList/*[1][self::InfixExpression[@Operator = '+'] or self::MethodCall[@MethodName = ('formatted', 'format')]]]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="LiteralExceptionMessage" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="exception messages come from the *ErrorMessages constants, not string literals">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//ConstructorCall[pmd-java:typeIs('java.lang.Throwable')]
+    [ArgumentList/*[self::StringLiteral
+        or self::InfixExpression[@Operator = '+'][StringLiteral]
+        or self::MethodCall[@MethodName = 'formatted'][StringLiteral]
+        or self::MethodCall[@MethodName = 'format'][ArgumentList/*[1][self::StringLiteral]]]]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="NowWithoutUtc" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="take the time as OffsetDateTime.now(ZoneOffset.UTC)">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//MethodCall[pmd-java:matchesSig('java.time.OffsetDateTime#now(_*)')]
+    [not(ArgumentList/*[@Name = 'UTC'])]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="InjectedDslInTransaction" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="inside dsl.transaction(ctx -> ...) use DSL.using(ctx), not the injected DSLContext">
+        <priority>2</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//MethodCall[@MethodName = ('transaction', 'transactionResult', 'transactionAsync', 'transactionResultAsync')]
+    /ArgumentList/LambdaExpression
+    //*[(self::VariableAccess or self::FieldAccess) and pmd-java:typeIs('org.jooq.DSLContext')]
+        [not(@Name = ancestor::LambdaExpression//VariableId/@Name)]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="SwallowedExceptionInService" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="a service lets the exception propagate; this catch neither rethrows nor throws">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//CatchClause[not(.//ThrowStatement)]
+    [ancestor::CompilationUnit/PackageDeclaration[matches(@Name, '\.services?(\.|$)')]]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <rule name="ThinController" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          message="a controller parses, delegates and returns; no try/catch and no if (the global handler and the service own them)">
+        <priority>3</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+//ClassDeclaration[pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+                    or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')]
+    //*[self::TryStatement or self::IfStatement]
+]]></value>
+            </property>
+        </properties>
+    </rule>
+
+    <!-- delete dead code -->
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateMethod"/>
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>
+    <rule ref="category/java/bestpractices.xml/UnusedLocalVariable"/>
+</ruleset>

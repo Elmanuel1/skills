@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Breaks every safeguard of a project new-project.py made, one copy per case, and checks that the build fails for it.
+
+    prove-safeguards.py <project-dir>
+
+Every PMD and ArchUnit rule in the project must report a violation; a rule nothing here breaks is a failure.
+Stub org.jooq, org.mapstruct and @Transactional types stand in for libraries the project does not have.
+"""
+import html
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+PROJECT = Path(sys.argv[1]).resolve()
+BASE = re.search(r"basePackage=(.+)", (PROJECT / "gradle.properties").read_text()).group(1).strip()
+JAVA = Path("src/main/java")
+
+STUBS = {
+    "org.jooq.DSLContext": """import java.util.function.Consumer;
+        public interface DSLContext { void transaction(Consumer<DSLContext> work); void execute(); }""",
+    "org.jooq.Record": "public interface Record { Object get(String name); void setName(String name); }",
+    "org.jooq.Select": "public interface Select { Object asTable(); }",
+    "org.mapstruct.Mapper": "public @interface Mapper { }",
+    "org.springframework.transaction.annotation.Transactional": "public @interface Transactional { }",
+}
+
+ARCHITECTURE = {
+    "order.OrderController": """import {base}.order.repository.OrderRepository;
+        @org.springframework.web.bind.annotation.RestController
+        public class OrderController { private final OrderRepository orders;
+            public OrderController(OrderRepository orders) { this.orders = orders; } }""",
+    "order.repository.OrderRepository": """import java.util.List; import java.util.Optional; import org.jooq.DSLContext;
+        public interface OrderRepository { List<String> fetchAll(); String findByNameOrNull(String name);
+            Optional<String> findById(String id); void save(String id); void save(DSLContext db, String id); }""",
+    "order.repository.OrdersRepository": """import {base}.billing.InvoiceService;
+        public class OrdersRepository { public void save(InvoiceService invoices) { invoices.isPaid(); } }""",
+    "order.ParserImpl": "public class ParserImpl { }",
+    "order.Parsing": """public class Parsing { private final ParserImpl parser = new ParserImpl();
+            public ParserImpl parser() { return parser; } }""",
+    "order.BadOrderException": "public class BadOrderException extends RuntimeException { }",
+    "order.Settings": """import org.springframework.beans.factory.annotation.Value;
+        public class Settings { public Settings(@Value("x") String x) { } }""",
+    "order.JsonReader": """import tools.jackson.databind.json.JsonMapper;
+        public class JsonReader { public String read() { return JsonMapper.builder().build().toString(); } }""",
+    "order.Wide": """@org.springframework.stereotype.Component
+        public class Wide { public Wide(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j, int k) { } }""",
+    "order.OrderMapper": "@org.mapstruct.Mapper public class OrderMapper { }",
+    "order.OrderRecord": """public class OrderRecord implements org.jooq.Record { public Object get(String name) { return name; }
+            public void setName(String name) { } }""",
+    "billing.InvoiceService": """import {base}.order.repository.OrderRepository; import java.time.Clock; import java.util.Date;
+        public class InvoiceService { @org.springframework.beans.factory.annotation.Autowired OrderRepository orders;
+            private final Clock clock;
+            public InvoiceService(Clock clock, OrderRepository orders) { this.clock = clock; this.orders = orders; }
+            public boolean isPaid() { return once(); }
+            private boolean once() { if (new Date().getTime() > clock.millis()) { throw new RuntimeException(); } return true; } }""",
+    "billing.LedgerService": "public interface LedgerService { void post(org.jooq.DSLContext db); }",
+    "billing.service.Helper": """import {base}.order.OrderRecord;
+        public class Helper { public void build() { new OrderRecord().setName("x"); } }""",
+    "billing.Posting": """@org.springframework.transaction.annotation.Transactional
+        public class Posting { public void post(org.jooq.DSLContext db) { db.execute(); } }""",
+}
+
+STATIC = {
+    "shape.service.Shapes": """import java.time.OffsetDateTime; import org.jooq.DSLContext; import org.jooq.Record; import org.jooq.Select;
+        public class Shapes { private int unusedField; private final DSLContext dsl;
+            public Shapes(DSLContext dsl) { this.dsl = dsl; }
+            public String format(String a) { return String.format("%s", a); }
+            public Object byName(Record r) { return r.get("name"); }
+            public boolean blank(String a) { return a.trim().isEmpty(); }
+            public int branch(boolean a, boolean b) { if (a) { return 1; } else { return 2; } }
+            public int nested(boolean a, boolean b) { if (a) { if (b) { return 1; } } return 2; }
+            public Object table(Select s) { return s.asTable(); }
+            public String condition(String a) { return a; }
+            public String concat(String a) { return condition("id = " + a); }
+            public void literal() { throw new IllegalStateException("a literal message"); }
+            public OffsetDateTime now() { return OffsetDateTime.now(); }
+            public void inTransaction() { dsl.transaction(tx -> dsl.execute()); }
+            public void swallow() { try { blank("a"); } catch (IllegalStateException e) { blank("b"); } }
+            private void unusedMethod() { int leftover = 1; } }""",
+    "shape.ShapeController": """@org.springframework.stereotype.Controller
+        public class ShapeController { public int get(boolean a) { if (a) { return 1; } return 2; } }""",
+    "shape.Untidy": "import java.util.List;\n        public class Untidy { }   ",
+    "shape.Long": "public class Long {\n" + "    // line\n" * 200 + "}",
+}
+
+
+def write(copy, sources, package=BASE):
+    for name, body in sources.items():
+        full = f"{package}.{name}" if package else name
+        owner, _, simple = full.rpartition(".")
+        path = copy / JAVA / owner.replace(".", "/") / f"{simple}.java"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"package {owner};\n\n{body.replace('{base}', BASE)}\n")
+
+
+def gradle(copy, *tasks):
+    done = subprocess.run(["./gradlew", "--offline", "--continue", "--no-configuration-cache", *tasks], cwd=copy,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return done.returncode, done.stdout
+
+
+def missing(names, found):
+    return [f"no violation reported for: {n}" for n in names if n not in found]
+
+
+def expect(copy, message, *tasks):
+    code, log = gradle(copy, *tasks)
+    if code and message in log:
+        return []
+    return [f"expected a failure with '{message}', exit {code}\n{log[-1500:]}"]
+
+
+def architecture(copy):
+    write(copy, STUBS, None)
+    write(copy, ARCHITECTURE)
+    _, log = gradle(copy, "test", "--tests", "*ArchitectureRulesSpec")
+    reports = list((copy / "build/test-results/test").glob("*ArchitectureRulesSpec.xml"))
+    if not reports:
+        return [log[-3000:]]
+    cases = re.findall(r'<testcase name="([^"]*)"[^>]*[^/]>(.*?)</testcase>', reports[0].read_text(), re.S)
+    failed = {html.unescape(name) for name, body in cases if "<failure" in body}
+    spec = next(copy.rglob("ArchitectureRulesSpec.groovy")).read_text()
+    rules = [a or b for a, b in re.findall(r"""\.as\((?:'([^']+)'|"([^"]+)")\)""", spec)]
+    return missing(rules, failed) + ([] if len(rules) > 20 else [f"read only {len(rules)} rules from the spec"])
+
+
+def static_checks(copy):
+    write(copy, STUBS, None)
+    write(copy, STATIC)
+    _, log = gradle(copy, "pmdMain", "fileSize", "spotlessCheck")
+    rules = re.findall(r'<rule (?:name="|ref="[^"]*/)([A-Za-z]+)"', (copy / "config/pmd/rules.xml").read_text())
+    report = copy / "build/reports/pmd/main.xml"
+    if not report.exists():
+        return [log[-3000:]]
+    found = set(re.findall(r'<violation [^>]*\brule="([^"]+)"', report.read_text()))
+    tasks = [f"task did not fail: {t}" for t in (":pmdMain", ":fileSize", ":spotlessJavaCheck")
+             if f"Execution failed for task '{t}'" not in log]
+    return missing(rules, found) + tasks
+
+
+def null_check(copy):
+    write(copy, {"Nulls": "public class Nulls { public String name() { return null; } }"})
+    return expect(copy, "[NullAway]", "compileJava")
+
+
+def removal(copy):
+    write(copy, {"Old": "@Deprecated(forRemoval = true) public class Old { }",
+                 "Caller": "public class Caller { public Object old() { return new Old(); } }"})
+    return expect(copy, "Calls to APIs marked for removal", "compileJava")
+
+
+def coverage(copy):
+    write(copy, {"Untested": "public class Untested {\n  public int a() {\n    return 1;\n  }\n}"})
+    return expect(copy, "lines covered ratio is", "jacocoTestCoverageVerification")
+
+
+def lock(copy):
+    path = copy / "gradle.lockfile"
+    path.write_text("".join(l for l in path.read_text().splitlines(True) if not l.startswith("org.springframework:spring-core:")))
+    return expect(copy, "not part of the dependency lock state", "compileJava")
+
+
+def checksum(copy):
+    path = copy / "gradle/verification-metadata.xml"
+    text, count = re.subn(r'(<artifact name="spring-core-[\d.]+\.jar">\s*<sha256 value=")[0-9a-f]{64}', r"\g<1>" + "0" * 64, path.read_text())
+    path.write_text(text)
+    return expect(copy, "Dependency verification failed", "compileJava") if count else ["spring-core has no checksum"]
+
+
+def hook(copy):
+    write(copy, {"Long": STATIC["shape.Long"]})
+    subprocess.run(["git", "add", "-A"], cwd=copy, check=True)
+    commit = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "t"], cwd=copy,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return [] if commit.returncode and "Files over 200 lines" in commit.stdout else [f"commit exit {commit.returncode}\n{commit.stdout[-800:]}"]
+
+
+CASES = [architecture, static_checks, coverage, hook, null_check, removal, lock, checksum]
+
+
+def prove(case):
+    with tempfile.TemporaryDirectory() as work:
+        copy = Path(work) / PROJECT.name
+        shutil.copytree(PROJECT, copy, ignore=shutil.ignore_patterns("build", ".gradle"))
+        return case.__name__, case(copy)
+
+
+with ThreadPoolExecutor(3) as pool:
+    results = list(pool.map(prove, CASES))
+for name, problems in results:
+    print(f"{'FAIL' if problems else 'PASS'}  {name}")
+    for problem in problems:
+        print(f"      {problem}")
+sys.exit(any(problems for _, problems in results))

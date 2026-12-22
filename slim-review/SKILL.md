@@ -27,7 +27,7 @@ List only real findings, worst first:
 | # | Where | Problem | Input that shows it | Fix now or note |
 ```
 
-- **Fix now**: a wrong answer, a crash, a hidden failure, code that is hard to follow.
+- **Fix now**: a wrong answer, a crash, a hidden failure, any safety finding, code that is hard to follow.
 - **Note**: anything else goes under "With more time" in `NOTES.md`. Do not start a refactor near the deadline.
 
 BAD: "Looks good, well structured."
@@ -35,5 +35,5 @@ GOOD: "1. `totals.ts:31` drops refunds when the amount is negative. Input: `-500
 
 ## Prove it
 
-Fix the findings in one pass, each wrong answer with a test that failed before the fix. Then follow `NOTES.md` from a
-clean checkout: install, run, test. Report the actual output. If something fails or was not run, say so.
+Fix the findings in one pass, each wrong answer with a test that failed before the fix. Then follow `NOTES.md`,
+or the project's README when there is none, from a clean checkout: install, run, test. Report the actual output. If something fails or was not run, say so.

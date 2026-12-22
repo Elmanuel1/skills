@@ -1,0 +1,216 @@
+package __PACKAGE__.architecture
+
+import com.tngtech.archunit.base.DescribedPredicate
+import com.tngtech.archunit.core.domain.JavaClass
+import com.tngtech.archunit.core.domain.JavaConstructorCall
+import com.tngtech.archunit.core.domain.JavaMethod
+import com.tngtech.archunit.core.domain.JavaMethodCall
+import com.tngtech.archunit.core.domain.properties.CanBeAnnotated
+import com.tngtech.archunit.lang.ArchCondition
+import com.tngtech.archunit.lang.ConditionEvents
+import com.tngtech.archunit.lang.SimpleConditionEvent
+
+import java.util.function.Predicate
+
+class ArchitecturePredicates {
+
+    static final String BASE_PACKAGE = System.getProperty('architecture.basePackage')
+    static final String DSL_CONTEXT = 'org.jooq.DSLContext'
+    static final String MAPSTRUCT_MAPPER = 'org.mapstruct.Mapper'
+    static final String VALUE = 'org.springframework.beans.factory.annotation.Value'
+    static final List<String> TRANSACTIONAL = [
+            'org.springframework.transaction.annotation.Transactional',
+            'jakarta.transaction.Transactional']
+
+    static final DescribedPredicate<JavaClass> GENERATED = javaClass('generated code') {
+        it.packageName.contains('.generated')
+    }
+
+    // MapStruct writes XMapperImpl next to the mapper, with @Autowired fields and record setters.
+    static final DescribedPredicate<JavaClass> MAPSTRUCT_IMPLEMENTATION = javaClass('MapStruct implementations') {
+        it.simpleName.contains('Impl') &&
+                (it.rawInterfaces + (it.rawSuperclass.orElse(null) ?: [])).any { annotated(it, MAPSTRUCT_MAPPER) }
+    }
+
+    static final DescribedPredicate<JavaClass> REPOSITORY = javaClass('repositories') {
+        it.packageName.startsWith(BASE_PACKAGE) && it.simpleName ==~ /.*Repository(Impl)?/
+    }
+
+    static final DescribedPredicate<JavaClass> SERVICE = javaClass('services') {
+        it.packageName.startsWith(BASE_PACKAGE) && it.simpleName ==~ /.*Service(Impl)?/
+    }
+
+    static final DescribedPredicate<JavaClass> SERVICE_TYPE = javaClass('*Service types') {
+        it.simpleName.endsWith('Service')
+    }
+
+    static final DescribedPredicate<JavaClass> SERVICE_INTERFACE = javaClass('service interfaces') {
+        it.interface && it.simpleName.endsWith('Service')
+    }
+
+    static final DescribedPredicate<JavaClass> IN_SERVICE_PACKAGE = javaClass('classes in service packages') {
+        it.packageName.split('\\.').any { it in ['service', 'services'] } && !annotated(it, MAPSTRUCT_MAPPER)
+    }
+
+    static final DescribedPredicate<JavaClass> REPOSITORY_NAMED_OR_PLACED = javaClass('repository classes') { JavaClass c ->
+        c.topLevelClass && (c.packageName.split('\\.').any { it in ['repository', 'repositories'] } || REPOSITORY.test(c))
+    }
+
+    static final DescribedPredicate<JavaClass> SERVICE_NAMED_OR_PLACED = javaClass('service classes') { JavaClass c ->
+        c.topLevelClass && (IN_SERVICE_PACKAGE.test(c) || SERVICE.test(c))
+    }
+
+    // A mapper's nested and anonymous classes (a TypeReference) count as the mapper.
+    static final DescribedPredicate<JavaClass> MAPPER = javaClass('mappers and their nested classes') { JavaClass c ->
+        def top = c
+        while (top.enclosingClass.present) {
+            top = top.enclosingClass.get()
+        }
+        top.simpleName.endsWith('Mapper') || top.simpleName.endsWith('Mappers') || top.packageName.split('\\.').contains('mapper')
+    }
+
+    static final DescribedPredicate<JavaClass> CONTROLLER = javaClass('controllers') {
+        annotated(it, 'org.springframework.stereotype.Controller')
+    }
+
+    static final DescribedPredicate<JavaClass> EVENT_CONSUMER = javaClass('classes with @EventListener methods') {
+        it.methods.any { annotated(it, 'org.springframework.context.event.EventListener') }
+    }
+
+    static final DescribedPredicate<JavaClass> SPRING_BEAN = javaClass('Spring beans') {
+        annotated(it, 'org.springframework.stereotype.Component')
+    }
+
+    static final DescribedPredicate<JavaClass> DEPENDS_ON_DSL_CONTEXT = javaClass('classes that depend on DSLContext') {
+        it.directDependenciesFromSelf.any { it.targetClass.name == DSL_CONTEXT }
+    }
+
+    static final DescribedPredicate<JavaClass> BOOLEAN = javaClass('boolean') {
+        it.name in ['boolean', 'java.lang.Boolean']
+    }
+
+    static final DescribedPredicate<JavaClass> IMPL_CLASS = javaClass('a class named *Impl') {
+        it.simpleName.endsWith('Impl')
+    }
+
+    static final DescribedPredicate<JavaMethod> TAKES_DSL_CONTEXT =
+            DescribedPredicate.describe('take a DSLContext parameter', { JavaMethod method ->
+                method.rawParameterTypes.any { it.name == DSL_CONTEXT }
+            } as Predicate)
+
+    static final DescribedPredicate<JavaConstructorCall> RECORD_CONSTRUCTOR =
+            DescribedPredicate.describe('a jOOQ record constructor', { JavaConstructorCall call ->
+                call.targetOwner.isAssignableTo('org.jooq.Record')
+            } as Predicate)
+
+    static final DescribedPredicate<JavaMethodCall> RECORD_SETTER =
+            DescribedPredicate.describe('a jOOQ record set* method', { JavaMethodCall call ->
+                call.targetOwner.isAssignableTo('org.jooq.Record') && call.name.startsWith('set')
+            } as Predicate)
+
+    // annotated or meta-annotated, by name, so a missing annotation class on the test classpath is not an error
+    static boolean annotated(CanBeAnnotated element, String annotation) {
+        element.isAnnotatedWith(annotation) || element.isMetaAnnotatedWith(annotation)
+    }
+
+    static DescribedPredicate<JavaClass> javaClass(String description, Closure<Boolean> test) {
+        DescribedPredicate.describe(description, test as Predicate)
+    }
+
+    static ArchCondition<JavaClass> notDependOnServicesOrOtherRepositories() {
+        classCondition('not depend on services or other repositories') { JavaClass repository ->
+            repository.directDependenciesFromSelf*.targetClass.unique().findAll { JavaClass target ->
+                SERVICE.test(target) ||
+                        (REPOSITORY.test(target) && target != repository && !repository.isAssignableTo(target.name))
+            }.collect { "${repository.name} depends on ${it.name} in ${repository.sourceCodeLocation}" }
+        }
+    }
+
+    static ArchCondition<JavaClass> notUseAnotherFeaturesRepository() {
+        classCondition("not use another feature's repository") { JavaClass javaClass ->
+            def from = feature(javaClass.packageName)
+            javaClass.directDependenciesFromSelf*.targetClass.unique().findAll { JavaClass target ->
+                REPOSITORY.test(target) && from && feature(target.packageName) != from
+            }.collect { "${javaClass.name} uses ${it.name} in ${javaClass.sourceCodeLocation}" }
+        }
+    }
+
+    static ArchCondition<JavaClass> notUseTransactional() {
+        classCondition('not use @Transactional') { JavaClass javaClass ->
+            def annotatedClass = TRANSACTIONAL.any { javaClass.isAnnotatedWith(it) } ? [javaClass.name] : []
+            def annotatedMethods = javaClass.methods.findAll { method -> TRANSACTIONAL.any { method.isAnnotatedWith(it) } }
+                    .collect { it.fullName }
+            (annotatedClass + annotatedMethods).collect { "$it is @Transactional in ${javaClass.sourceCodeLocation}" }
+        }
+    }
+
+    static ArchCondition<JavaClass> notUseValueAnnotation() {
+        classCondition('not use @Value on constructors or methods') { JavaClass javaClass ->
+            javaClass.codeUnits.findAll { unit ->
+                unit.isAnnotatedWith(VALUE) || unit.parameters.any { it.isAnnotatedWith(VALUE) }
+            }.collect { "${it.fullName} uses @Value in ${javaClass.sourceCodeLocation}" }
+        }
+    }
+
+    static ArchCondition<JavaClass> haveAtMostTenConstructorParameters() {
+        classCondition('have at most 10 constructor parameters') { JavaClass javaClass ->
+            javaClass.constructors.findAll { it.rawParameterTypes.size() > 10 }
+                    .collect { "${it.fullName} has ${it.rawParameterTypes.size()} parameters in ${javaClass.sourceCodeLocation}" }
+        }
+    }
+
+    static ArchCondition<JavaClass> notInjectClock() {
+        classCondition('not inject java.time.Clock') { JavaClass javaClass ->
+            def fields = javaClass.fields.findAll { it.rawType.name == 'java.time.Clock' }*.fullName
+            def constructors = javaClass.constructors.findAll { constructor ->
+                constructor.rawParameterTypes.any { it.name == 'java.time.Clock' }
+            }*.fullName
+            (fields + constructors).collect { "$it takes a Clock in ${javaClass.sourceCodeLocation}" }
+        }
+    }
+
+    // An entity name ending in s is plural unless it ends in ss, us or is (Address, Status, Analysis).
+    static ArchCondition<JavaClass> beNamedForOneEntity(String kind) {
+        classCondition("be named <Entity>$kind or <Entity>${kind}Impl, with a singular entity") { JavaClass c ->
+            def name = c.simpleName =~ "^([A-Z][A-Za-z0-9]*)${kind}(Impl)?\$"
+            name.matches() && !(name.group(1) ==~ /.*[^siu]s/) ? []
+                    : ["${c.name} is not named <Entity>$kind or <Entity>${kind}Impl with a singular entity in ${c.sourceCodeLocation}"]
+        }
+    }
+
+    static ArchCondition<JavaClass> haveOneVersionOfEachMethod() {
+        classCondition('declare each method once, not with and without a DSLContext') { JavaClass repository ->
+            repository.methods.groupBy { it.name }.findAll { name, overloads ->
+                def withDsl = overloads.findAll { TAKES_DSL_CONTEXT.test(it) }
+                withDsl && withDsl.size() < overloads.size()
+            }.collect { name, overloads -> "${repository.name}.$name exists with and without a DSLContext in ${repository.sourceCodeLocation}" }
+        }
+    }
+
+    static ArchCondition<JavaMethod> haveMoreThanOneCaller() {
+        new ArchCondition<JavaMethod>('be called from more than one place') {
+            @Override
+            void check(JavaMethod method, ConditionEvents events) {
+                def callers = method.accessesToSelf
+                if (callers.size() == 1) {
+                    events.add(SimpleConditionEvent.violated(method,
+                            "${method.fullName} is only called from ${callers.first().origin.fullName} in ${method.sourceCodeLocation}"))
+                }
+            }
+        }
+    }
+
+    // The package segment after the base package; null for the base package itself.
+    static String feature(String packageName) {
+        packageName.startsWith("${BASE_PACKAGE}.") ? packageName.substring(BASE_PACKAGE.length() + 1).tokenize(".").first() : null
+    }
+
+    static ArchCondition<JavaClass> classCondition(String description, Closure<List<String>> violations) {
+        new ArchCondition<JavaClass>(description) {
+            @Override
+            void check(JavaClass javaClass, ConditionEvents events) {
+                violations(javaClass).each { events.add(SimpleConditionEvent.violated(javaClass, it.toString())) }
+            }
+        }
+    }
+}

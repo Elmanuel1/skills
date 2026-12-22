@@ -20,8 +20,8 @@ behaviour is unknown, no ADR, no PRD. Tokens and minutes are both limited.
 1. Ask for the deadline if it was not given. Say when each stage should end, as clock times.
 2. Load one stage's skill at a time. Report its exit in two lines or fewer, then move on. Wait for a go-ahead only
    after Design.
-3. Check the time (`date`) at each stage exit. When a stage runs over, cut scope from the bottom of the plan's list
-   and say what was cut. Never cut the review or the walk-through.
+3. Check the time (`date`) at each stage exit. When a stage runs over, cut optional scope
+   from the bottom of the plan's list and say what was cut. Ask before cutting a requirement. Never cut the review or the walk-through.
 4. Commit after each working slice, so there is always a version that runs.
 
 ## NOTES.md
@@ -41,7 +41,7 @@ The user owns this code and has to defend it unaided. Before time runs out:
 1. Name the files in reading order, one line each.
 2. Ask the user, one at a time: why this data structure, what its cost is, what input breaks it, and how they would
    add one likely new requirement. Let them answer first, then correct what is wrong.
-3. Simplify or remove any code the user cannot explain.
+3. Simplify any code the user cannot explain without dropping a requirement, then rerun the tests and the clean run.
 
 ## Always
 
