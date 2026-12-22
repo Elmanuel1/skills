@@ -57,6 +57,9 @@ ARCHITECTURE = {
             public InvoiceService(Clock clock, OrderRepository orders) { this.clock = clock; this.orders = orders; }
             public boolean isPaid() { return once(); }
             private boolean once() { if (new Date().getTime() > clock.millis()) { throw new RuntimeException(); } return true; } }""",
+    "repositories.order.OrderRepository": "public interface OrderRepository { void save(String id); }",
+    "services.charge.ChargeService": """import {base}.repositories.order.OrderRepository;
+        public class ChargeService { public void charge(OrderRepository orders) { orders.save("a"); } }""",
     "billing.LedgerService": "public interface LedgerService { void post(org.jooq.DSLContext db); }",
     "billing.service.Helper": """import {base}.order.OrderRecord;
         public class Helper { public void build() { new OrderRecord().setName("x"); } }""",
@@ -97,7 +100,7 @@ STATIC = {
 }
 
 
-# The same rules in the shape a new project writes them: feature packages, plain SQL text and Spring's JdbcClient.
+# The same rules in the shape a new project writes them: plain SQL text and Spring's JdbcClient.
 PLAIN = {
     "price.PriceService": ({"SwallowedExceptionInService"}, """public class PriceService { public int price() {
             try { return Integer.parseInt("x"); } catch (NumberFormatException e) { return 0; } } }"""),

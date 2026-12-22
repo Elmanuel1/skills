@@ -7,7 +7,7 @@ requirement should land in one place.
 
 | The task has | Use | Shape |
 |---|---|---|
-| HTTP, rules and stored data | layers inside feature packages | controller -> service -> repository, with the rules on the model |
+| HTTP, rules and stored data | a folder per layer, with a folder per entity inside | `apis/order`, `services/order`, `repositories/order`, `models/order`, with the rules on the model |
 | A file or stream turned into a result | functional core, thin shell | read -> parse -> pure functions -> print |
 | An outside system: payment, email, another API | port and adapter, for that system only | the core owns the interface, the adapter implements it |
 | Behaviour that differs by type or plan | strategy, or a sealed type with an exhaustive switch | one class or case per variant |
@@ -18,8 +18,8 @@ requirement should land in one place.
 - Start with the first row that fits, and add another only for a requirement `R<n>` you can name. A pattern with no
   requirement behind it is a fault, the same as a missing one.
 - Dependencies point inward. The model imports no framework, HTTP or storage code. A service imports no web type.
-- A service uses exactly one repository, its own entity's. It reaches another entity through that entity's service. Records that
-  are always saved together, such as an order and its lines, share one repository.
+- A service uses exactly one repository, its own entity's. It reaches another entity through that entity's service.
+  Records that are always saved together, such as an order and its lines, share one repository.
 - When the starter code already has a structure, follow it.
 
 ## SOLID, as checks
@@ -32,9 +32,9 @@ requirement should land in one place.
 | Interface segregation | Does each caller use every method it is given? | a method one caller never needs, such as a controller that can see `save` | make it need something that caller lacks, such as an open transaction, or give an interface per caller's need |
 | Dependency inversion | Can the rules be tested with no database, network or clock? | `new HttpClient()` inside a rule, field injection | pass it in; put an interface at the outside system, the database included |
 
-Every service and every repository is an interface with one hidden implementation, so a caller depends on what it does and
-not on how. Any other interface earns its place in two cases: a second implementation exists, or it separates the rules
-from an outside system.
+Every service and every repository is an interface with one hidden implementation, so a caller depends on what it does
+and not on how. Any other interface earns its place in two cases: a second implementation exists, or it separates the
+rules from an outside system.
 
 ```java
 public interface AccountService {                                                // all that a caller sees
@@ -48,6 +48,7 @@ public interface AccountService {                                               
 
 Enforce these with architecture tests, such as ArchUnit, so that the build fails when:
 
+- a class is outside `<layer>/<entity>`, or in another entity's folder; code that every entity shares is the exception
 - a service or repository class is not an `Impl` of its own interface
 - a service uses more or less than one repository, or another entity's
 - a controller uses a repository or opens a transaction

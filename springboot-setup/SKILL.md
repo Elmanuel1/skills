@@ -41,7 +41,7 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 | NullAway | a possible null dereference |
 | Removal warnings | a call to an API marked for removal |
 | PMD | `else`, nested `if`, tangled methods (cognitive complexity over 10), swallowed exceptions, SQL built from strings, subqueries, `@SuppressWarnings`, `Optional` parameters, defaults in properties classes, dead code |
-| ArchUnit | broken layering, a service using another entity's repository, a model or service tied to the web layer or a vendor client, a public service method nothing calls, more than 5 dependencies, `UnsupportedOperationException`, feature cycles, field injection, `@Value`, generic exceptions, misplaced names |
+| ArchUnit | a class outside `<layer>.<entity>`, broken layering, a service or repository class with no interface, a service that does not use exactly one repository or uses another entity's, a model or service tied to the web layer or a vendor client, a public service method nothing calls, more than 5 dependencies, `UnsupportedOperationException`, layer cycles, field injection, `@Value`, generic exceptions, misplaced names |
 | File size | a production file over 200 lines, not counting package and import lines |
 | JaCoCo | line coverage under 80% |
 | Spotless | unused imports, trailing whitespace |
@@ -50,9 +50,11 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 ## Working in the project
 
 - **Fix the code, never the safeguard.** No suppression, exclusion, raised limit or `--no-verify` without asking.
-- Packages are `<base>.<feature>`, with the feature's rules in `<base>.<feature>.model`, and exceptions
-  live in `<base>.exception` with the one handler that maps them to HTTP. Things changed in one transaction share a
-  feature.
+- Packages are `<base>.<layer>.<entity>`, with the layers `apis`, `services`, `repositories` and `models`:
+  `BankEventService` lives in `services.bankevent`. The rules live in `models`. Shared code lives in `exception` (with
+  the one handler that maps exceptions to HTTP), `config`, `database` or `clients`, and `Application` in `<base>`.
+- `<Entity>Service` and `<Entity>Repository` are interfaces, each with an `<Entity>...Impl`. A service uses exactly one
+  repository, its own. Logic with no stored data is not a service: put it in `models.<entity>`.
 - An exception builds its own message from the values it is given: `new InsufficientFundsException(id)`.
 - A new dependency goes through the version catalog, then the lock command in the project's README.
 - Run the service with `./gradlew bootRun`. It picks the project's Java; a plain `java -jar` may pick an older one.

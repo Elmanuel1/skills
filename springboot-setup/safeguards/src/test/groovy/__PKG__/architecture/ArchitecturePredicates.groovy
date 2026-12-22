@@ -15,6 +15,8 @@ import java.util.function.Predicate
 class ArchitecturePredicates {
 
     static final String BASE_PACKAGE = System.getProperty('architecture.basePackage')
+    static final List<String> LAYERS = ['apis', 'services', 'repositories', 'models']
+    static final List<String> SHARED = ['exception', 'config', 'database', 'clients']
     static final String DSL_CONTEXT = 'org.jooq.DSLContext'
     static final String MAPSTRUCT_MAPPER = 'org.mapstruct.Mapper'
     static final String VALUE = 'org.springframework.beans.factory.annotation.Value'
@@ -82,7 +84,7 @@ class ArchitecturePredicates {
     }
 
     static final DescribedPredicate<JavaClass> MODEL = javaClass('model classes') {
-        it.packageName.startsWith(BASE_PACKAGE) && it.packageName.split('\\.').any { part -> part in ['model', 'domain'] }
+        it.packageName.startsWith(BASE_PACKAGE) && it.packageName.split('\\.').any { part -> part in ['models', 'model', 'domain'] }
     }
 
     // Spring Data's mapping annotations (@Id, @Table) are allowed on a model.
@@ -159,11 +161,11 @@ class ArchitecturePredicates {
         }
     }
 
-    static ArchCondition<JavaClass> notUseAnotherFeaturesRepository() {
-        classCondition("not use another feature's repository") { JavaClass javaClass ->
-            def from = feature(javaClass.packageName)
+    static ArchCondition<JavaClass> notUseAnotherEntitysRepository() {
+        classCondition("not use another entity's repository") { JavaClass javaClass ->
+            def from = entityFolder(javaClass.packageName)
             javaClass.directDependenciesFromSelf*.targetClass.unique().findAll { JavaClass target ->
-                REPOSITORY.test(target) && from && feature(target.packageName) != from
+                REPOSITORY.test(target) && from && entityFolder(target.packageName) != from
             }.collect { "${javaClass.name} uses ${it.name} in ${javaClass.sourceCodeLocation}" }
         }
     }
@@ -173,6 +175,37 @@ class ArchitecturePredicates {
             service.directDependenciesFromSelf*.targetClass.unique().findAll { JavaClass target ->
                 REPOSITORY.test(target) && entity(target, 'Repository') != entity(service, 'Service')
             }.collect { "${service.name} uses ${it.name} in ${service.sourceCodeLocation}" }
+        }
+    }
+
+    static ArchCondition<JavaClass> liveInALayerAndEntityFolder() {
+        classCondition('live in <layer>.<entity>') { JavaClass c ->
+            def folders = folders(c.packageName)
+            def shared = folders.empty || folders.first() in SHARED
+            shared || (folders.size() == 2 && folders.first() in LAYERS) ? []
+                    : ["${c.name} is not in <layer>.<entity>, with a layer from $LAYERS, in ${c.sourceCodeLocation}"]
+        }
+    }
+
+    // BankEventService lives in services.bankevent.
+    static ArchCondition<JavaClass> liveInItsEntityFolder(String layer, String kind) {
+        classCondition("live in $layer.<entity>") { JavaClass c ->
+            def expected = "${BASE_PACKAGE}.$layer.${entity(c, kind).toLowerCase()}".toString()
+            c.packageName == expected ? [] : ["${c.name} is not in $expected in ${c.sourceCodeLocation}"]
+        }
+    }
+
+    static ArchCondition<JavaClass> useExactlyOneRepository() {
+        classCondition('use exactly one repository') { JavaClass service ->
+            def used = service.directDependenciesFromSelf*.targetClass.unique().findAll { REPOSITORY.test(it) }*.name
+            used.size() == 1 ? [] : ["${service.name} uses ${used.size()} repositories $used in ${service.sourceCodeLocation}"]
+        }
+    }
+
+    static ArchCondition<JavaClass> sitBehindAnInterface(String kind) {
+        classCondition("be an interface, or an Impl of its own <Entity>$kind interface") { JavaClass c ->
+            def ownInterface = c.simpleName.endsWith('Impl') && c.rawInterfaces.any { it.simpleName == entity(c, kind) + kind }
+            c.interface || ownInterface ? [] : ["${c.name} has no interface of its own in ${c.sourceCodeLocation}"]
         }
     }
 
@@ -261,9 +294,15 @@ class ArchitecturePredicates {
         }
     }
 
-    // The package segment after the base package; null for the base package itself.
-    static String feature(String packageName) {
-        packageName.startsWith("${BASE_PACKAGE}.") ? packageName.substring(BASE_PACKAGE.length() + 1).tokenize(".").first() : null
+    // The package segments after the base package; empty for the base package itself.
+    static List<String> folders(String packageName) {
+        packageName.startsWith("${BASE_PACKAGE}.") ? packageName.substring(BASE_PACKAGE.length() + 1).tokenize('.') : []
+    }
+
+    // The entity folder of a class in a layer; null for shared code.
+    static String entityFolder(String packageName) {
+        def folders = folders(packageName)
+        folders.size() > 1 && folders.first() in LAYERS ? folders[1] : null
     }
 
     static ArchCondition<JavaClass> classCondition(String description, Closure<List<String>> violations) {

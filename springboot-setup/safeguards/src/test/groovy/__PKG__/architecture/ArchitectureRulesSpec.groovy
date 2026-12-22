@@ -21,7 +21,7 @@ import static com.tngtech.archunit.library.GeneralCodingRules.OLD_DATE_AND_TIME_
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
 import static __PACKAGE__.architecture.ArchitecturePredicates.*
 
-// The package layout is <base>.<feature>, with exceptions in <base>.exception.
+// The package layout is <base>.<layer>.<entity>. Shared code lives in <base>.exception, config, database or clients.
 class ArchitectureRulesSpec extends Specification {
 
     static final String CRUD_VERBS = '(find|insert|update|upsert|save|delete|exists|count)([A-Z0-9].*)?'
@@ -49,6 +49,18 @@ class ArchitectureRulesSpec extends Specification {
     }
 
     static final List<ArchRule> RULES = [
+            classes().should(liveInALayerAndEntityFolder())
+                    .as('A class lives in <layer>.<entity>, with the layers apis, services, repositories and models'),
+
+            classes().that(CONTROLLER).should(liveInItsEntityFolder('apis', 'Controller'))
+                    .as('<Entity>Controller lives in apis.<entity>'),
+
+            classes().that(SERVICE_NAMED_OR_PLACED).should(liveInItsEntityFolder('services', 'Service'))
+                    .as('<Entity>Service lives in services.<entity>'),
+
+            classes().that(REPOSITORY_NAMED_OR_PLACED).should(liveInItsEntityFolder('repositories', 'Repository'))
+                    .as('<Entity>Repository lives in repositories.<entity>'),
+
             noClasses().that(CONTROLLER).or(EVENT_CONSUMER)
                     .should().dependOnClassesThat(REPOSITORY)
                     .as('Controllers and event listeners do not depend on repositories'),
@@ -78,14 +90,23 @@ class ArchitectureRulesSpec extends Specification {
             classes().that(REPOSITORY).should(notDependOnServicesOrOtherRepositories())
                     .as('Repositories do not depend on services or other repositories'),
 
-            classes().should(notUseAnotherFeaturesRepository())
-                    .as("A feature reaches another feature's data through that feature's service, never its repository"),
+            classes().should(notUseAnotherEntitysRepository())
+                    .as("An entity folder reaches another entity's data through that entity's service, never its repository"),
 
             classes().that(SERVICE).should(useOnlyTheirOwnRepository())
                     .as("A service uses only its own entity's repository, and another entity through that entity's service"),
 
             classes().that(REPOSITORY_NAMED_OR_PLACED).should(beNamedForOneEntity('Repository'))
                     .as('A class in a repository package, or named for one, is <Entity>Repository or <Entity>RepositoryImpl with a singular entity'),
+
+            classes().that(REPOSITORY_NAMED_OR_PLACED).should(sitBehindAnInterface('Repository'))
+                    .as('Every repository class is an <Entity>RepositoryImpl that implements <Entity>Repository'),
+
+            classes().that(SERVICE_NAMED_OR_PLACED).should(sitBehindAnInterface('Service'))
+                    .as('Every service class is an <Entity>ServiceImpl that implements <Entity>Service'),
+
+            classes().that(SERVICE).and().areNotInterfaces().should(useExactlyOneRepository())
+                    .as('A service class uses exactly one repository'),
 
             classes().that(SERVICE_NAMED_OR_PLACED).should(beNamedForOneEntity('Service'))
                     .as('A class in a service package, or named for one, is <Entity>Service or <Entity>ServiceImpl with a singular entity'),
@@ -99,7 +120,7 @@ class ArchitectureRulesSpec extends Specification {
                     .as('A private method called from one place is inlined into its caller'),
 
             slices().matching("${BASE_PACKAGE}.(*)..").should().beFreeOfCycles()
-                    .as('Feature packages have no dependency cycles'),
+                    .as('Layers have no dependency cycles'),
 
             noMethods().that().areDeclaredInClassesThat(REPOSITORY).and().arePublic().should().haveNameMatching('.*OrNull')
                     .as('No *OrNull repository methods; a lookup that may miss returns Optional'),
