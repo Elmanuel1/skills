@@ -15,13 +15,14 @@ line under "left out". Build only the rows that became requirements.
 | Two transfers block each other | Take locks in one order everywhere: the transfer, then accounts by id |
 | An event can never apply | Refuse it with its own error and change nothing. Log it: a person may need to look |
 | A bank speaks its own language | One request type per bank turns its fields and statuses into our own event, at the edge. Several statuses can mean one event, and a step such as `PROCESSING` means none: accept it and change nothing. Refuse a status that is not known, so a money event is never lost in silence |
+| One bank reports on another bank's transfer | Store the bank on the transfer when it is created. Check it before the event is recorded, and answer `404` to any other bank |
 | Bad input | Refuse zero, negative and fractional minor units, unknown accounts and the wrong currency |
 
 ## When the task asks for it
 
 | Feature | Do | Ask first |
 |---|---|---|
-| Between two of our accounts | One entry on each, no clearing account. With nobody to wait for, it needs no hold: one `MOVE` changes posted on both. Lock both accounts, by id. Refuse the same account twice | Can the receiver spend it at once? |
+| Between two of our accounts | Its own type, not a flag on the bank transfer: it has no hold and no bank events. They share the ledger and the accounts. One entry on each, no clearing account. With nobody to wait for, it needs no hold: one `MOVE` changes posted on both. Lock both accounts, by id. Refuse the same account twice | Can the receiver spend it at once? |
 | Fee | One more entry, on our own `fee_income_<currency>` account, in the `HOLD`, `POST` and `CANCEL`. Check available against amount plus fee. The share is a setting, checked at start-up, never a constant in code. Store the fee on the transfer, so a new share leaves old transfers alone | Who pays it, and does a return give it back? |
 | Currency conversion | Two ledger transactions with the same transfer id, saved together, one per currency, through our own `fx_<currency>` accounts. Read the rate through its own service, with the source behind an interface: a file now, a provider later. Read it before the database transaction opens. Round once, and make no entry for a side that rounds to zero | Who sets the rate, how to round, and which rate a return uses? |
 | A price that moves, such as an exchange rate | Create the transfer as a quote: fee, rate, both amounts and an expiry are stored, and no money moves. A confirm uses the stored price, checks the balance and moves the money once, so the quote's id is its key. Refuse an expired quote | How long does a price stay fixed? |
