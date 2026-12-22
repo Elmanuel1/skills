@@ -26,7 +26,8 @@ do not run it twice. Plan the next slice while it runs.
 5. **Pure core, thin edges.** Reading files, printing, HTTP and the clock stay at the edge. Logic takes values and
    returns values, and does not change its inputs.
 6. **Make wrong states hard to build.** Group values that travel together. Use an enum or a tagged union, not strings
-   and nullable fields that must agree.
+   and nullable fields that must agree. When some moves between states are illegal, give each state its own
+   [type](references/typed-states.md).
 7. **Inline a private method with one caller.** Extract it when a second caller appears.
 8. **Small files, one reason to change.** Add an interface for a second implementation or to keep an outside system away
    from the rules, and for nothing else.
@@ -47,7 +48,8 @@ do not run it twice. Plan the next slice while it runs.
 ## SQL, when there is a database
 
 - No query inside a loop. Bind parameters; never build SQL from strings.
-- One transaction per business change, short, with no network call inside.
+- One transaction per business change, short, with no network call inside. Open it as a visible block, and make every
+  method that locks or writes take the [open transaction](references/typed-states.md) as a parameter.
 - An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it.
   A row
   locked by that read needs no repeat.

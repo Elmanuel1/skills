@@ -11,7 +11,7 @@ requirement should land in one place.
 | A file or stream turned into a result | functional core, thin shell | read -> parse -> pure functions -> print |
 | An outside system: payment, email, another API | port and adapter, for that system only | the core owns the interface, the adapter implements it |
 | Behaviour that differs by type or plan | strategy, or a sealed type with an exhaustive switch | one class or case per variant |
-| A record that moves between states | transitions on the model | `transfer.settled(now)` checks the rule and returns the next state |
+| A record that moves between states | one type per state, see [typed states](typed-states.md) | `pending.settle()` returns `Settled`; an illegal move does not compile |
 | Money that is held, moved or returned | a double-entry ledger, see [ledger](ledger.md) | one ledger service writes balanced entries and the balance |
 | Another part must react to a change | an event saved with the change | the writer does not know who listens |
 
@@ -56,9 +56,11 @@ PaymentResponse pay(PayRequest request) { return mapper.toResponse(payments.pay(
 
 // service: the order of the steps, in one transaction; accounts is AccountService, payments is PaymentRepository
 Payment pay(Payment payment) {
-    Account account = accounts.findForUpdate(payment.accountId());
-    accounts.save(account.debited(payment.total()));
-    return payments.insert(payment);
+    return database.inTransaction(tx -> {
+        Account account = accounts.findForUpdate(tx, payment.accountId());
+        accounts.save(tx, account.debited(payment.total()));
+        return payments.insert(tx, payment);
+    });
 }
 
 // model: the rule, next to the data it reads
