@@ -168,6 +168,18 @@ class ArchitecturePredicates {
         }
     }
 
+    static ArchCondition<JavaClass> useOnlyTheirOwnRepository() {
+        classCondition("use only their own entity's repository") { JavaClass service ->
+            service.directDependenciesFromSelf*.targetClass.unique().findAll { JavaClass target ->
+                REPOSITORY.test(target) && entity(target, 'Repository') != entity(service, 'Service')
+            }.collect { "${service.name} uses ${it.name} in ${service.sourceCodeLocation}" }
+        }
+    }
+
+    static String entity(JavaClass javaClass, String kind) {
+        javaClass.simpleName.replaceFirst("${kind}(Impl)?\$", '')
+    }
+
     static ArchCondition<JavaClass> notUseTransactional() {
         classCondition('not use @Transactional') { JavaClass javaClass ->
             def annotatedClass = TRANSACTIONAL.any { javaClass.isAnnotatedWith(it) } ? [javaClass.name] : []

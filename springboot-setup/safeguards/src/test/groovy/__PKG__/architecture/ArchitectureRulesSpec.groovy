@@ -81,6 +81,9 @@ class ArchitectureRulesSpec extends Specification {
             classes().should(notUseAnotherFeaturesRepository())
                     .as("A feature reaches another feature's data through that feature's service, never its repository"),
 
+            classes().that(SERVICE).should(useOnlyTheirOwnRepository())
+                    .as("A service uses only its own entity's repository, and another entity through that entity's service"),
+
             classes().that(REPOSITORY_NAMED_OR_PLACED).should(beNamedForOneEntity('Repository'))
                     .as('A class in a repository package, or named for one, is <Entity>Repository or <Entity>RepositoryImpl with a singular entity'),
 

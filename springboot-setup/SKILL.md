@@ -41,7 +41,7 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 | NullAway | a possible null dereference |
 | Removal warnings | a call to an API marked for removal |
 | PMD | `else`, nested `if`, tangled methods (cognitive complexity over 10), swallowed exceptions, SQL built from strings, subqueries, `@SuppressWarnings`, `Optional` parameters, defaults in properties classes, dead code |
-| ArchUnit | broken layering, a model or service tied to the web layer or a vendor client, a public service method nothing calls, more than 5 dependencies, `UnsupportedOperationException`, feature cycles, field injection, `@Value`, generic exceptions, misplaced names |
+| ArchUnit | broken layering, a service using another entity's repository, a model or service tied to the web layer or a vendor client, a public service method nothing calls, more than 5 dependencies, `UnsupportedOperationException`, feature cycles, field injection, `@Value`, generic exceptions, misplaced names |
 | File size | a production file over 200 lines, not counting package and import lines |
 | JaCoCo | line coverage under 80% |
 | Spotless | unused imports, trailing whitespace |

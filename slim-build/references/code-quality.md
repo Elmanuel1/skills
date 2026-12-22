@@ -17,6 +17,8 @@ requirement should land in one place.
 - Start with the first row that fits, and add another only for a requirement `R<n>` you can name. A pattern with no
   requirement behind it is a fault, the same as a missing one.
 - Dependencies point inward. The model imports no framework, HTTP or storage code. A service imports no web type.
+- A service uses only its own entity's repository. It reaches another entity through that entity's service. Records that
+  are always saved together, such as an account and its ledger, share one repository.
 - When the starter code already has a structure, follow it.
 
 ## SOLID, as checks
@@ -51,10 +53,10 @@ GOOD: each part has one reason to change, and the rule is tested with plain valu
 // controller: turns HTTP into a call, and the result into a response
 PaymentResponse pay(PayRequest request) { return mapper.toResponse(payments.pay(mapper.toPayment(request))); }
 
-// service: the order of the steps, in one transaction
+// service: the order of the steps, in one transaction; accounts is AccountService, payments is PaymentRepository
 Payment pay(Payment payment) {
     Account account = accounts.findForUpdate(payment.accountId());
-    accounts.update(account.debited(payment.total()));
+    accounts.save(account.debited(payment.total()));
     return payments.insert(payment);
 }
 
