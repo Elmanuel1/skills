@@ -1,0 +1,52 @@
+---
+name: slim-build
+description: Write the code and its tests for an approved small plan, one working slice at a time, in any language. Holds the code design, testing, data and SQL rules to follow while writing. Use when building or fixing a slice of a small or timed task, or when writing its tests.
+---
+
+# Slim build
+
+For each slice: write a test for the requirement, write the least code that passes it, run the tests, commit. Do not
+start the next slice on a red test.
+
+## Code
+
+1. **Search first.** Use what the starter code or standard library already has before writing a helper.
+2. **Names say what a thing means**, and one concept keeps one name in every layer. No `data`, `info` or `process`.
+3. **Flat control flow.** Return early. No nested `if`, and no `else` after a return.
+4. **Rules live with the data they read.** `invoice.isOverdue(today)`, not a helper that takes an invoice apart.
+5. **Pure core, thin edges.** Reading files, printing, HTTP and the clock stay at the edge. Logic takes values and
+   returns values, and does not change its inputs.
+6. **Make wrong states hard to build.** Group values that travel together. Use an enum or a tagged union, not strings
+   and nullable fields that must agree.
+7. **Inline a helper with one caller**, unless its name explains something the code does not.
+8. **Small files, one reason to change.** Add an interface only when there are two implementations.
+9. **Comment only the why** that the code cannot show.
+
+## Data
+
+- Parse and validate once, at the edge, into typed values. The core never sees raw input.
+- Bad input is reported with the record and the reason. Never swallow an error or silently skip a record.
+- Money is an integer in minor units or a decimal type, never a float. Keep the currency with the amount.
+- Times carry a zone. Pass "now" in as a value.
+- Build a map once instead of scanning a list inside a loop. Give sorted output a tie-breaker so runs are repeatable.
+
+## SQL, when there is a database
+
+- No query inside a loop. Bind parameters; never build SQL from strings.
+- One transaction per business change, short, with no network call inside.
+- An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 rows means someone else changed it.
+- Let constraints hold the invariants: unique, foreign key, not null. Index what is filtered and joined on.
+
+## Tests
+
+- Test behaviour through the public function, one requirement per test, named for what it proves:
+  `reports a transaction whose account is unknown`.
+- Cover the normal case, each branch, the boundary (empty, one, tie, exact limit) and the bad input from the plan.
+- Use small hand-written data whose right answer is obvious. Assert the whole result, not only that it exists.
+- Mock only what leaves the process. No sleeps, no real clock, no network.
+- Check at least one answer on the real data by a second route, such as `jq` or a short script.
+
+## When the code resists
+
+Stop if a change needs a pass-through wrapper, the same fix in two places, or a special case per type. Say what the
+root cause is in one line, fix the design if it is quick, and otherwise tell the user before working around it.
