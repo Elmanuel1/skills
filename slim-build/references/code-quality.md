@@ -18,7 +18,7 @@ requirement should land in one place.
 - Start with the first row that fits, and add another only for a requirement `R<n>` you can name. A pattern with no
   requirement behind it is a fault, the same as a missing one.
 - Dependencies point inward. The model imports no framework, HTTP or storage code. A service imports no web type.
-- A service uses only its own entity's repository. It reaches another entity through that entity's service. Records that
+- A service uses exactly one repository, its own entity's. It reaches another entity through that entity's service. Records that
   are always saved together, such as an account and its ledger, share one repository.
 - When the starter code already has a structure, follow it.
 
@@ -29,23 +29,28 @@ requirement should land in one place.
 | Single responsibility | Can you say what the class does without "and"? | more than 5 dependencies, or rules, storage and output together | split by reason to change |
 | Open/closed | What do you edit to add one more type? | the same `switch` or `if` chain on a type in two places | strategy or sealed type, chosen once |
 | Liskov substitution | Can each implementation stand in for the others? | `UnsupportedOperationException`, an override that does nothing or changes the meaning, `instanceof` at the caller | composition, or separate interfaces |
-| Interface segregation | Does each caller use every method it is given? | a method one caller never needs, such as a controller that can see `save` | hide it (package-private), or an interface per caller's need |
+| Interface segregation | Does each caller use every method it is given? | a method one caller never needs, such as a controller that can see `save` | make it need something that caller lacks, such as an open transaction, or give an interface per caller's need |
 | Dependency inversion | Can the rules be tested with no database, network or clock? | `new HttpClient()` inside a rule, field injection | pass it in; put an interface at the outside system, the database included |
 
-An interface earns its place in two cases: a second implementation exists, or it separates the rules from an outside
-system. The database is an outside system, so a repository is an interface and its SQL class is hidden behind it. An
-interface over a plain class with one implementation, such as a service, is noise, unless the starter code does it
-everywhere.
+Every service and every repository is an interface with one hidden implementation, so a caller depends on what it does and
+not on how. Any other interface earns its place in two cases: a second implementation exists, or it separates the rules
+from an outside system.
 
 ```java
-public interface AccountRepository { Account findById(String id); }              // all that a service sees
-@Repository class AccountRepositoryImpl implements AccountRepository { ... }     // package-private, holds the SQL
-
-public class AccountService {
-    public Account find(String id) { ... }                    // controllers call this
-    void save(DbTransaction tx, Account account) { ... }      // package-private: only other services can
+public interface AccountService {                                                // all that a caller sees
+    Account find(String id);
+    void save(DbTransaction tx, Account account);                                // a controller has no tx to pass
+}
+@Service class AccountServiceImpl implements AccountService {                    // package-private
+    private final AccountRepository accounts;                                    // its only repository
 }
 ```
+
+Enforce these with architecture tests, such as ArchUnit, so that the build fails when:
+
+- a service or repository class is not an `Impl` of its own interface
+- a service uses more or less than one repository, or another entity's
+- a controller uses a repository or opens a transaction
 
 ## Example
 
@@ -88,8 +93,8 @@ With the tests green, and before the commit, answer these about the code just wr
 
 1. Does each class have one job and a name that says it?
 2. Is each rule in one place, on the type whose data it reads?
-3. Do dependencies point inward, can the rules be tested with plain values, and does each service use only its own
-   entity's repository, through its interface?
+3. Do dependencies point inward, can the rules be tested with plain values, and does each service use one repository,
+   its own, through its interface?
 4. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
 5. Is there anything here that no requirement needs? Remove it.
 6. Could the user explain why each class exists?

@@ -29,9 +29,9 @@ do not run it twice. Plan the next slice while it runs.
    and nullable fields that must agree. When some moves between states are illegal, give each state its own
    [type](references/typed-states.md).
 7. **Inline a private method with one caller.** Extract it when a second caller appears.
-8. **Small files, one reason to change.** Add an interface for a second implementation or to keep an outside system away
-   from the rules, and for nothing else. The database counts as one, so a repository is an interface.
-9. **A service uses only its own entity's repository.** `TransferService` takes `TransferRepository` and
+8. **Small files, one reason to change.** Every service and repository is an interface with a hidden implementation. Add
+   any other interface only for a second implementation or an outside system.
+9. **A service uses exactly one repository, its own entity's.** `TransferService` takes `TransferRepository` and
    `AccountService`, never `AccountRepository`.
 10. **Comment only the why** that the code cannot show.
 
