@@ -1,0 +1,74 @@
+# Money goes through a ledger
+
+Use this when the system holds, moves, refunds or returns money. A report that only adds up amounts does not need it.
+
+## Rules
+
+1. **Every change is a ledger transaction, holds included.** No code changes a balance without writing one.
+2. **Its entries add up to zero.** Money that leaves one account arrives in another. The other side of a bank transfer is
+   an account of our own, such as `bank_clearing`. One currency per ledger transaction.
+3. **Nothing is edited or deleted.** A mistake, a return or a refund is a new ledger transaction that points at the first.
+4. **A hold has two phases.** `HOLD` reserves the money. Later, one `POST` or one `VOID` resolves it, never both.
+5. **Available = posted - held.** Check it when the hold is made, under the account's lock.
+6. **A stored balance is a copy.** `LedgerService` alone writes it, in the same database transaction as the entries, and a
+   test adds up the entries and compares. Do not store or lock a balance for a shared account such as `bank_clearing`:
+   every transfer would queue on it. Add up its entries when it is needed.
+7. **One database transaction covers the business record and the ledger.** Put `@Transactional` on the service method that
+   does both, and test that a failure in the second write leaves nothing of the first.
+
+## Tables
+
+```sql
+ledger_transactions (id, transfer_id, kind, resolves_id UNIQUE REFERENCES ledger_transactions, created_at)
+ledger_entries      (id, ledger_transaction_id, account_id, amount, currency)   -- insert only
+```
+
+`resolves_id UNIQUE` lets the database refuse a second `POST` or `VOID` of a hold, and a second reversal of a post.
+
+## Example: a 10.00 transfer from `acc_1`
+
+| Step | Kind | Resolves | Entries | Posted | Held | Available |
+|---|---|---|---|---|---|---|
+| Start | | | | 100.00 | 0 | 100.00 |
+| Created | `HOLD` | | `acc_1` -10.00, `bank_clearing` +10.00 | 100.00 | 10.00 | 90.00 |
+| Bank settles | `POST` | the hold | `acc_1` -10.00, `bank_clearing` +10.00 | 90.00 | 0 | 90.00 |
+| Bank returns it | `REVERSE` | the post | `acc_1` +10.00, `bank_clearing` -10.00 | 100.00 | 0 | 100.00 |
+| Or: bank rejects | `VOID` | the hold | none | 100.00 | 0 | 100.00 |
+
+Only `POST` and `REVERSE` entries count towards posted. Unresolved `HOLD` entries count towards held.
+
+BAD: the hold is a number changed on the account. Nothing records why, and nothing can check it.
+
+```java
+transfers.insert(transfer);
+accounts.save(account.hold(order), List.of());
+```
+
+GOOD: the hold is a balanced record, and the ledger owns the balance.
+
+```java
+@Transactional
+public Transfer create(String idempotencyKey, TransferOrder order) {
+    ...
+    transfers.insert(transfer);
+    ledger.record(LedgerTransaction.hold(transfer));   // checks available, writes the entries, updates the balance
+    return transfer;
+}
+```
+
+`LedgerTransaction` refuses entries that do not add up to zero, so an unbalanced one cannot be built.
+
+## Tests
+
+- Every kind balances to zero, and an unbalanced one is refused.
+- After any mix of events, the stored balances equal the sum of the entries.
+- Many holds at the same moment never pass the available balance.
+- A hold is resolved once, also when two events arrive at the same moment.
+
+## Sources
+
+[TigerBeetle: two-phase transfers](https://docs.tigerbeetle.com/coding/two-phase-transfers/) and
+[debit and credit](https://docs.tigerbeetle.com/concepts/debit-credit/),
+[Modern Treasury: transaction status](https://docs.moderntreasury.com/ledgers/docs/transaction-status-and-balances),
+[Square: Books](https://developer.squareup.com/blog/books-an-immutable-double-entry-accounting-database-service/),
+[Stripe: Ledger](https://stripe.dev/blog/ledger-stripe-system-for-tracking-and-validating-money-movement).

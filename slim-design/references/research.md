@@ -10,7 +10,7 @@ terms: "retrying a payment call without charging twice", not the task's own word
 
 Go through this list and keep what the task touches:
 
-- **Data**: money and rounding, time zones, ids, history or current state, storage and indexes
+- **Data**: money and rounding, a ledger when money is held or moved, time zones, ids, history or current state, storage and indexes
 - **Correctness**: duplicate requests, two writers at once, ordering, partial failure, reversals and corrections
 - **Interface**: pagination, error format, versioning, input validation, bulk requests
 - **Outside calls**: timeouts, retries, rate limits, webhooks

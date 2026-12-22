@@ -14,6 +14,7 @@ stranger would. When the user asks only for a review, report the findings, chang
 2. **Correctness.** Trace one real record from input to output. Then try empty input, one record, duplicates, missing
    fields, ties, zero, negative and boundary values, and how money is rounded.
    When it writes, try the same request twice, two at once, and a failure between two steps.
+   When it holds or moves money, check it against the [ledger rules](../slim-build/references/ledger.md).
 3. **Errors.** Every failure is visible and says what was wrong with which record. Nothing is swallowed.
 4. **Cost.** Name the slowest step and its complexity. Look for a scan inside a loop, repeated parsing, a query per row.
 5. **Design.** Go through the SOLID table in [code quality](../slim-build/references/code-quality.md) row by row, then

@@ -12,6 +12,7 @@ requirement should land in one place.
 | An outside system: payment, email, another API | port and adapter, for that system only | the core owns the interface, the adapter implements it |
 | Behaviour that differs by type or plan | strategy, or a sealed type with an exhaustive switch | one class or case per variant |
 | A record that moves between states | transitions on the model | `transfer.settled(now)` checks the rule and returns the next state |
+| Money that is held, moved or returned | a double-entry ledger, see [ledger](ledger.md) | one ledger service writes balanced entries and the balance |
 | Another part must react to a change | an event saved with the change | the writer does not know who listens |
 
 - Start with the first row that fits, and add another only for a requirement `R<n>` you can name. A pattern with no
