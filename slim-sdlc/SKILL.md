@@ -21,7 +21,8 @@ limited, so spend them where they settle decisions: Design researches how establ
 2. Load one stage's skill at a time. Report its exit in two lines or fewer, then move on. Wait for a go-ahead only
    after Design.
 3. Check the time (`date`) at each stage exit. When a stage runs over, cut optional scope
-   from the bottom of the plan's list and say what was cut. Ask before cutting a requirement. Never cut the review or the walk-through.
+   from the bottom of the plan's list and say what was cut. Ask before cutting a requirement. Never cut the review or
+   the walk-through.
 4. Commit after each working slice, so there is always a version that runs.
 
 ## NOTES.md
@@ -39,12 +40,14 @@ Keep it short and update it at each stage exit:
 The user owns this code and has to defend it unaided. Before time runs out:
 
 1. Name the files in reading order, one line each.
-2. Ask the user, one at a time: why this data structure, what its cost is, what input breaks it, and how they would
+2. Ask the user, one at a time: why this structure and not a simpler one, why this data structure, what its cost is,
+   what input breaks it, and how they would
    add one likely new requirement. Let them answer first, then correct what is wrong.
 3. Simplify any code the user cannot explain without dropping a requirement, then rerun the tests and the clean run.
 
 ## Always
 
+- Code quality is the first measure of the result. A smaller finished scope with a clean design beats more features.
 - The user decides scope and trade-offs. Give one recommendation with its reason.
 - Never put credentials, keys or personal data in prompts, code, fixtures or logs.
 - Never hide or play down what the AI wrote.

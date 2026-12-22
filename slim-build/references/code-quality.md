@@ -1,0 +1,77 @@
+# Code quality
+
+The standard for design, build and review. A reader should see from the file names where a rule lives, and a new
+requirement should land in one place.
+
+## Pick the structure from the problem
+
+| The task has | Use | Shape |
+|---|---|---|
+| HTTP, rules and stored data | layers inside feature packages | controller -> service -> repository, with the rules on the model |
+| A file or stream turned into a result | functional core, thin shell | read -> parse -> pure functions -> print |
+| An outside system: payment, email, another API | port and adapter, for that system only | the core owns the interface, the adapter implements it |
+| Behaviour that differs by type or plan | strategy, or a sealed type with an exhaustive switch | one class or case per variant |
+| A record that moves between states | transitions on the model | `transfer.settled(now)` checks the rule and returns the next state |
+| Another part must react to a change | an event saved with the change | the writer does not know who listens |
+
+- Start with the first row that fits, and add another only for a requirement `R<n>` you can name. A pattern with no
+  requirement behind it is a fault, the same as a missing one.
+- Dependencies point inward. The model imports no framework, HTTP or storage code. A service imports no web type.
+- When the starter code already has a structure, follow it.
+
+## SOLID, as checks
+
+| Principle | Ask | Fault | Fix |
+|---|---|---|---|
+| Single responsibility | Can you say what the class does without "and"? | more than 5 dependencies, or rules, storage and output together | split by reason to change |
+| Open/closed | What do you edit to add one more type? | the same `switch` or `if` chain on a type in two places | strategy or sealed type, chosen once |
+| Liskov substitution | Can each implementation stand in for the others? | `UnsupportedOperationException`, an override that does nothing or changes the meaning, `instanceof` at the caller | composition, or separate interfaces |
+| Interface segregation | Does each caller use every method it is given? | an interface with methods one caller never needs | an interface per caller's need |
+| Dependency inversion | Can the rules be tested with no database, network or clock? | `new HttpClient()` inside a rule, field injection | pass it in; put an interface at the outside system |
+
+An interface earns its place in two cases: a second implementation exists, or it separates the rules from an outside
+system. An interface over a plain class with one implementation is noise, unless the starter code does it everywhere.
+
+## Example
+
+BAD: one method knows HTTP, the rule, the storage and every fee type.
+
+```java
+ResponseEntity<?> pay(PayRequest request) {
+    Account account = jdbc.queryForObject(...);
+    BigDecimal fee = request.type().equals("WIRE") ? WIRE_FEE : request.type().equals("ACH") ? ZERO : CARD_FEE;
+    if (account.getBalance().compareTo(request.amount().add(fee)) < 0) return badRequest().build();
+    jdbc.update(...);
+}
+```
+
+GOOD: each part has one reason to change, and the rule is tested with plain values.
+
+```java
+// controller: turns HTTP into a call, and the result into a response
+PaymentResponse pay(PayRequest request) { return mapper.toResponse(payments.pay(mapper.toPayment(request))); }
+
+// service: the order of the steps, in one transaction
+Payment pay(Payment payment) {
+    Account account = accounts.findForUpdate(payment.accountId());
+    accounts.update(account.debited(payment.total()));
+    return payments.insert(payment);
+}
+
+// model: the rule, next to the data it reads
+Account debited(Money amount) {
+    if (balance.isLessThan(amount)) { throw new InsufficientFundsException(id); }
+    return withBalance(balance.minus(amount));
+}
+```
+
+## After each slice
+
+With the tests green, and before the commit, answer these about the code just written. Fix each "no" now.
+
+1. Does each class have one job and a name that says it?
+2. Is each rule in one place, on the type whose data it reads?
+3. Do dependencies point inward, and can the rules be tested with plain values?
+4. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
+5. Is there anything here that no requirement needs? Remove it.
+6. Could the user explain why each class exists?

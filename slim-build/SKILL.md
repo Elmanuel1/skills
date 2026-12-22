@@ -5,8 +5,12 @@ description: Write the code and its tests for an approved small plan, one workin
 
 # Slim build
 
-For each slice: write a test for the requirement, write the least code that passes it, run the tests, commit. Do not
-start the next slice on a red test.
+For each slice: write a test for the requirement, write the least code that passes it, run the tests, clean the design,
+commit. Do not start the next slice on a red test.
+
+**Code quality comes before more features.** Read [code quality](references/code-quality.md) before the first slice: the
+structure for the problem and SOLID as checks. Answer its "After each slice" questions before every commit. When time
+is short, drop an optional slice, not the clean-up.
 
 A new Spring Boot project starts with the `springboot-setup` skill, which turns the build checks on.
 
@@ -20,8 +24,9 @@ A new Spring Boot project starts with the `springboot-setup` skill, which turns 
    returns values, and does not change its inputs.
 6. **Make wrong states hard to build.** Group values that travel together. Use an enum or a tagged union, not strings
    and nullable fields that must agree.
-7. **Inline a helper with one caller**, unless its name explains something the code does not.
-8. **Small files, one reason to change.** Add an interface only when there are two implementations.
+7. **Inline a private method with one caller.** Extract it when a second caller appears.
+8. **Small files, one reason to change.** Add an interface for a second implementation or to keep an outside system away
+   from the rules, and for nothing else.
 9. **Comment only the why** that the code cannot show.
 
 ## Data
@@ -37,6 +42,8 @@ A new Spring Boot project starts with the `springboot-setup` skill, which turns 
 - No query inside a loop. Bind parameters; never build SQL from strings.
 - One transaction per business change, short, with no network call inside.
 - An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it.
+  A row
+  locked by that read needs no repeat.
 - Let constraints hold the invariants: unique, foreign key, not null. Index what is filtered and joined on.
 
 ## Tests
@@ -46,9 +53,11 @@ A new Spring Boot project starts with the `springboot-setup` skill, which turns 
 - Cover the normal case, each branch, the boundary (empty, one, tie, exact limit) and the bad input from the plan.
 - Use small hand-written data whose right answer is obvious. Assert the whole result, not only that it exists.
 - Mock only what leaves the process. No sleeps, no real clock, no network.
-- Check at least one answer on the real data by a second route, such as `jq` or a short script.
+- Check at least one answer on the real data by a second route, such as `jq`, a short script, or `curl` against the
+  running service.
 
 ## When the code resists
 
-Stop if a change needs a pass-through wrapper, the same fix in two places, or a special case per type. Say what the
+Stop if a change needs a pass-through wrapper (a service between a controller and a repository is not one), the same
+fix in two places, or a special case per type. Say what the
 root cause is in one line, fix the design if it is quick, and otherwise tell the user before working around it.

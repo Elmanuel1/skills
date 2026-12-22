@@ -29,11 +29,13 @@ Send the searches for every decision together, in one message. For each decision
    Shopify, AWS, Google, Cloudflare, Netflix or Uber.
 3. **What goes wrong**: a postmortem, known issue or "lessons learned" on the pattern.
 
-Open and read the pages that matter. A search snippet is not a source. When the fetch tool returns a summary of the page,
+Open and read the pages that matter. A search snippet is not a source. When the fetch tool returns a summary of the
+page,
 ask it for the exact wording of each claim you rely on. Go straight to an official page you already know.
 
 Keep going until two independent sources agree, or you can say why they differ. One source is enough when it defines the
-behaviour, such as a database's own docs on its locks. Then stop on that decision, even if others are still open. Research is done when every decision has an answer. When Design's time runs out first, mark the rest open and say so.
+behaviour, such as a database's own docs on its locks. Then stop on that decision, even if others are still open.
+Research is done when every decision has an answer. When Design's time runs out first, mark the rest open and say so.
 
 Search for the general problem only. Never put the task's text, company name, code, data or keys in a search.
 

@@ -53,6 +53,23 @@ class ArchitectureRulesSpec extends Specification {
                     .should().dependOnClassesThat(REPOSITORY)
                     .as('Controllers and event listeners do not depend on repositories'),
 
+            noClasses().that(MODEL).should().dependOnClassesThat(OUTSIDE_THE_MODEL)
+                    .as('The model does not depend on Spring, HTTP, JDBC, controllers, services or repositories'),
+
+            noClasses().that(SERVICE).should().dependOnClassesThat(WEB)
+                    .as('Services do not depend on controllers or web types'),
+
+            noClasses().that(SERVICE).should().dependOnClassesThat(VENDOR_CLIENT)
+                    .as('Services do not depend on HTTP or vendor client libraries; an adapter behind an interface does'),
+
+            methods().that().areDeclaredInClassesThat(SERVICE_OR_REPOSITORY).and().arePublic()
+                    .and().doNotHaveModifier(JavaModifier.SYNTHETIC).and().doNotHaveModifier(JavaModifier.BRIDGE)
+                    .should(haveACallerWhenPublic())
+                    .as('A public service or repository method is called from production code'),
+
+            noClasses().should().callConstructorWhere(UNSUPPORTED_OPERATION)
+                    .as('No UnsupportedOperationException; split the interface instead'),
+
             methods().that().areDeclaredInClassesThat(REPOSITORY).and().arePublic()
                     .and().doNotHaveModifier(JavaModifier.SYNTHETIC).and().doNotHaveModifier(JavaModifier.BRIDGE)
                     .should().haveNameMatching(CRUD_VERBS)
@@ -123,8 +140,8 @@ class ArchitectureRulesSpec extends Specification {
             classes().that().areAnnotatedWith(MAPSTRUCT_MAPPER).should().beInterfaces()
                     .as('MapStruct mappers are interfaces'),
 
-            classes().that(SPRING_BEAN).should(haveAtMostTenConstructorParameters())
-                    .as('Spring beans have at most 10 constructor parameters'),
+            classes().that(SPRING_BEAN).should(haveAtMostFiveConstructorParameters())
+                    .as('Spring beans have at most 5 constructor parameters'),
 
             noMethods().that().areDeclaredInClassesThat(SERVICE_TYPE).and().arePublic()
                     .and().haveNameMatching('(is|has|can)[A-Z].*')

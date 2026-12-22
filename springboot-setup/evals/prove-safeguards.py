@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Breaks every safeguard of a project new-project.py made, one copy per case, and checks that the build fails for it.
 
-    prove-safeguards.py <project-dir>
+    prove-safeguards.py <project-dir> [case ...]     all cases, or only the named ones
 
 Every PMD and ArchUnit rule in the project must report a violation; a rule nothing here breaks is a failure.
 Stub org.jooq, org.mapstruct and @Transactional types stand in for libraries the project does not have.
@@ -47,7 +47,7 @@ ARCHITECTURE = {
     "order.JsonReader": """import tools.jackson.databind.json.JsonMapper;
         public class JsonReader { public String read() { return JsonMapper.builder().build().toString(); } }""",
     "order.Wide": """@org.springframework.stereotype.Component
-        public class Wide { public Wide(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j, int k) { } }""",
+        public class Wide { public Wide(int a, int b, int c, int d, int e, int f) { } }""",
     "order.OrderMapper": "@org.mapstruct.Mapper public class OrderMapper { }",
     "order.OrderRecord": """public class OrderRecord implements org.jooq.Record { public Object get(String name) { return name; }
             public void setName(String name) { } }""",
@@ -60,6 +60,10 @@ ARCHITECTURE = {
     "billing.LedgerService": "public interface LedgerService { void post(org.jooq.DSLContext db); }",
     "billing.service.Helper": """import {base}.order.OrderRecord;
         public class Helper { public void build() { new OrderRecord().setName("x"); } }""",
+    "billing.model.Invoice": """public class Invoice { public Object status() { return org.springframework.http.HttpStatus.OK; } }""",
+    "billing.RefundService": """public class RefundService { public Object refund() { return org.springframework.http.HttpStatus.OK; }
+            public Object client() { return java.net.http.HttpClient.newHttpClient(); } }""",
+    "billing.Partial": "public class Partial { public void close() { throw new UnsupportedOperationException(); } }",
     "billing.Posting": """@org.springframework.transaction.annotation.Transactional
         public class Posting { public void post(org.jooq.DSLContext db) { db.execute(); } }""",
 }
@@ -83,8 +87,31 @@ STATIC = {
             private void unusedMethod() { int leftover = 1; } }""",
     "shape.ShapeController": """@org.springframework.stereotype.Controller
         public class ShapeController { public int get(boolean a) { if (a) { return 1; } return 2; } }""",
+    "shape.Loose": """@SuppressWarnings("unused") public class Loose { public void take(java.util.Optional<String> a) { } }""",
+    "shape.ShapeProperties": """@org.springframework.boot.context.properties.ConfigurationProperties("shape")
+        public class ShapeProperties { private int sides = 4; public int sides() { return sides; } }""",
+    "shape.Tangled": "public class Tangled { public int count(int a) { int n = 0;\n"
+                     + "".join(f"if (a > {i}) {{ n++; }}\n" for i in range(11)) + "return n; } }",
     "shape.Untidy": "import java.util.List;\n        public class Untidy { }   ",
     "shape.Long": "public class Long {\n" + "    // line\n" * 200 + "}",
+}
+
+
+# The same rules in the shape a new project writes them: feature packages, plain SQL text and Spring's JdbcClient.
+PLAIN = {
+    "price.PriceService": ({"SwallowedExceptionInService"}, """public class PriceService { public int price() {
+            try { return Integer.parseInt("x"); } catch (NumberFormatException e) { return 0; } } }"""),
+    "price.ConcatRepository": ({"SqlConcatenation"}, """public class ConcatRepository { public String find(String id) {
+            return "SELECT id FROM prices WHERE id = " + id; } }"""),
+    "price.FormattedRepository": ({"SqlConcatenation"}, """public class FormattedRepository { public String find(String id) {
+            return "DELETE FROM prices WHERE id = %s".formatted(id); } }"""),
+    "price.NestedRepository": ({"NoSubquery"}, """public class NestedRepository { public String find() {
+            return "SELECT id FROM prices WHERE id IN (SELECT id FROM old_prices)"; } }"""),
+    "price.Ignoring": ({"EmptyCatchBlock"}, """public class Ignoring { public void run() {
+            try { Integer.parseInt("x"); } catch (NumberFormatException e) { } } }"""),
+    "price.CleanRepository": (set(), """public class CleanRepository { public String find() {
+            return "WITH latest AS (SELECT id FROM prices) " + "SELECT id FROM latest WHERE id = :id"; }
+            public String log(String id) { return "Update of " + id + " failed"; } }"""),
 }
 
 
@@ -131,15 +158,20 @@ def architecture(copy):
 def static_checks(copy):
     write(copy, STUBS, None)
     write(copy, STATIC)
+    write(copy, {name: body for name, (_, body) in PLAIN.items()})
     _, log = gradle(copy, "pmdMain", "fileSize", "spotlessCheck")
     rules = re.findall(r'<rule (?:name="|ref="[^"]*/)([A-Za-z]+)"', (copy / "config/pmd/rules.xml").read_text())
     report = copy / "build/reports/pmd/main.xml"
     if not report.exists():
         return [log[-3000:]]
     found = set(re.findall(r'<violation [^>]*\brule="([^"]+)"', report.read_text()))
+    by_file = {Path(name).stem: set(re.findall(r'\brule="([^"]+)"', body))
+               for name, body in re.findall(r'<file name="([^"]+)">(.*?)</file>', report.read_text(), re.S)}
+    wrong = [f"{name}: expected {sorted(rules)}, got {sorted(by_file.get(name.split('.')[-1], set()))}"
+             for name, (rules, _) in PLAIN.items() if by_file.get(name.split(".")[-1], set()) != rules]
     tasks = [f"task did not fail: {t}" for t in (":pmdMain", ":fileSize", ":spotlessJavaCheck")
              if f"Execution failed for task '{t}'" not in log]
-    return missing(rules, found) + tasks
+    return missing(rules, found) + wrong + tasks
 
 
 def null_check(copy):
@@ -190,7 +222,7 @@ def prove(case):
 
 
 with ThreadPoolExecutor(3) as pool:
-    results = list(pool.map(prove, CASES))
+    results = list(pool.map(prove, [c for c in CASES if not sys.argv[2:] or c.__name__ in sys.argv[2:]]))
 for name, problems in results:
     print(f"{'FAIL' if problems else 'PASS'}  {name}")
     for problem in problems:

@@ -18,7 +18,9 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 3. **Run it in the background** and read the requirements meanwhile. It downloads every dependency once to checksum it,
    so it takes a few minutes. The target may already hold files such as a README; they are kept. It stops if there is
    already a build file or a `src` folder.
-4. **Report** the versions it printed and that `./gradlew build` passed. Commit only when asked.
+4. **Report** the versions it printed and that `./gradlew build` passed. Commit only when asked, with the setup as its
+   own
+   first commit.
 
 ## What the script runs
 
@@ -26,8 +28,10 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 - `./gradlew wrapper` writes the wrapper for the current Gradle release, with its published checksum.
 - Spotless, PMD, NullAway, Error Prone, JaCoCo, ArchUnit, Spock and the CI actions are looked up and set to their
   newest stable release. All versions land in `gradle/libs.versions.toml`.
-- `./gradlew resolveAndLockAll ... --write-locks --write-verification-metadata sha256` writes the lockfile and checksums.
-- `git config core.hooksPath .githooks` turns on the pre-commit build, then `./gradlew build` proves the project is green.
+- `./gradlew resolveAndLockAll ... --write-locks --write-verification-metadata sha256` writes the lockfile and
+  checksums.
+- `git config core.hooksPath .githooks` turns on the pre-commit build, then `./gradlew build` proves the project is
+  green.
 
 ## What then fails the build
 
@@ -36,8 +40,8 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 | Locking and verification | a dependency that is not locked and checksummed |
 | NullAway | a possible null dereference |
 | Removal warnings | a call to an API marked for removal |
-| PMD | `else`, nested `if`, swallowed exceptions, SQL built from strings, subqueries, dead code |
-| ArchUnit | broken layering, feature cycles, field injection, `@Value`, generic exceptions, misplaced names |
+| PMD | `else`, nested `if`, tangled methods (cognitive complexity over 10), swallowed exceptions, SQL built from strings, subqueries, `@SuppressWarnings`, `Optional` parameters, defaults in properties classes, dead code |
+| ArchUnit | broken layering, a model or service tied to the web layer or a vendor client, a public service method nothing calls, more than 5 dependencies, `UnsupportedOperationException`, feature cycles, field injection, `@Value`, generic exceptions, misplaced names |
 | File size | a production file over 200 lines, not counting package and import lines |
 | JaCoCo | line coverage under 80% |
 | Spotless | unused imports, trailing whitespace |
@@ -46,7 +50,10 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
 ## Working in the project
 
 - **Fix the code, never the safeguard.** No suppression, exclusion, raised limit or `--no-verify` without asking.
-- Packages are `<base>.<feature>`, and exceptions live in `<base>.exception`.
+- Packages are `<base>.<feature>`, with the feature's rules in `<base>.<feature>.model`, and exceptions
+  live in `<base>.exception` with the one handler that maps them to HTTP. Things changed in one transaction share a
+  feature.
+- An exception builds its own message from the values it is given: `new InsufficientFundsException(id)`.
 - A new dependency goes through the version catalog, then the lock command in the project's README.
 - `./gradlew spotlessApply` fixes formatting. `./gradlew test` is the quick loop; `./gradlew build` is the full check.
 

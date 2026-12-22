@@ -40,6 +40,10 @@ class ArchitecturePredicates {
         it.packageName.startsWith(BASE_PACKAGE) && it.simpleName ==~ /.*Service(Impl)?/
     }
 
+    static final DescribedPredicate<JavaClass> SERVICE_OR_REPOSITORY = javaClass('services and repositories') {
+        SERVICE.test(it) || REPOSITORY.test(it)
+    }
+
     static final DescribedPredicate<JavaClass> SERVICE_TYPE = javaClass('*Service types') {
         it.simpleName.endsWith('Service')
     }
@@ -77,6 +81,30 @@ class ArchitecturePredicates {
         it.methods.any { annotated(it, 'org.springframework.context.event.EventListener') }
     }
 
+    static final DescribedPredicate<JavaClass> MODEL = javaClass('model classes') {
+        it.packageName.startsWith(BASE_PACKAGE) && it.packageName.split('\\.').any { part -> part in ['model', 'domain'] }
+    }
+
+    // Spring Data's mapping annotations (@Id, @Table) are allowed on a model.
+    static final DescribedPredicate<JavaClass> OUTSIDE_THE_MODEL = javaClass('Spring, HTTP, JDBC, controllers, services or repositories') {
+        (it.packageName.startsWith('org.springframework.') && !it.packageName.startsWith('org.springframework.data.')) ||
+                ['jakarta.servlet', 'java.net.http', 'java.sql'].any { outside -> it.packageName.startsWith(outside) } ||
+                CONTROLLER.test(it) || SERVICE.test(it) || REPOSITORY.test(it)
+    }
+
+    static final List<String> CLIENT_LIBRARIES = ['java.net.http', 'okhttp3', 'retrofit2', 'org.apache.hc', 'software.amazon.awssdk',
+                                                  'com.google.cloud', 'com.azure', 'com.stripe']
+
+    static final DescribedPredicate<JavaClass> VENDOR_CLIENT = javaClass('HTTP or vendor client libraries') {
+        CLIENT_LIBRARIES.any { library -> it.packageName.startsWith(library) }
+    }
+
+    static final DescribedPredicate<JavaClass> WEB = javaClass('controllers or web types') {
+        CONTROLLER.test(it) || ['org.springframework.web', 'org.springframework.http', 'jakarta.servlet'].any { web ->
+            it.packageName.startsWith(web)
+        }
+    }
+
     static final DescribedPredicate<JavaClass> SPRING_BEAN = javaClass('Spring beans') {
         annotated(it, 'org.springframework.stereotype.Component')
     }
@@ -101,6 +129,11 @@ class ArchitecturePredicates {
     static final DescribedPredicate<JavaConstructorCall> RECORD_CONSTRUCTOR =
             DescribedPredicate.describe('a jOOQ record constructor', { JavaConstructorCall call ->
                 call.targetOwner.isAssignableTo('org.jooq.Record')
+            } as Predicate)
+
+    static final DescribedPredicate<JavaConstructorCall> UNSUPPORTED_OPERATION =
+            DescribedPredicate.describe('an UnsupportedOperationException constructor', { JavaConstructorCall call ->
+                call.targetOwner.name == 'java.lang.UnsupportedOperationException'
             } as Predicate)
 
     static final DescribedPredicate<JavaMethodCall> RECORD_SETTER =
@@ -152,9 +185,9 @@ class ArchitecturePredicates {
         }
     }
 
-    static ArchCondition<JavaClass> haveAtMostTenConstructorParameters() {
-        classCondition('have at most 10 constructor parameters') { JavaClass javaClass ->
-            javaClass.constructors.findAll { it.rawParameterTypes.size() > 10 }
+    static ArchCondition<JavaClass> haveAtMostFiveConstructorParameters() {
+        classCondition('have at most 5 constructor parameters') { JavaClass javaClass ->
+            javaClass.constructors.findAll { it.rawParameterTypes.size() > 5 }
                     .collect { "${it.fullName} has ${it.rawParameterTypes.size()} parameters in ${javaClass.sourceCodeLocation}" }
         }
     }
@@ -184,6 +217,22 @@ class ArchitecturePredicates {
                 def withDsl = overloads.findAll { TAKES_DSL_CONTEXT.test(it) }
                 withDsl && withDsl.size() < overloads.size()
             }.collect { name, overloads -> "${repository.name}.$name exists with and without a DSLContext in ${repository.sourceCodeLocation}" }
+        }
+    }
+
+    // A method that overrides, or that a framework calls through an annotation, has no caller to find.
+    static ArchCondition<JavaMethod> haveACallerWhenPublic() {
+        new ArchCondition<JavaMethod>('be called from production code') {
+            @Override
+            void check(JavaMethod method, ConditionEvents events) {
+                def owner = method.owner
+                def overrides = (owner.allRawInterfaces + owner.allRawSuperclasses).any { parent ->
+                    parent.methods.any { it.name == method.name && it.rawParameterTypes.size() == method.rawParameterTypes.size() }
+                }
+                if (!overrides && method.annotations.empty && method.accessesToSelf.empty) {
+                    events.add(SimpleConditionEvent.violated(method, "${method.fullName} is never called in ${method.sourceCodeLocation}"))
+                }
+            }
         }
     }
 
