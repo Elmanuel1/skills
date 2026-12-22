@@ -29,11 +29,23 @@ requirement should land in one place.
 | Single responsibility | Can you say what the class does without "and"? | more than 5 dependencies, or rules, storage and output together | split by reason to change |
 | Open/closed | What do you edit to add one more type? | the same `switch` or `if` chain on a type in two places | strategy or sealed type, chosen once |
 | Liskov substitution | Can each implementation stand in for the others? | `UnsupportedOperationException`, an override that does nothing or changes the meaning, `instanceof` at the caller | composition, or separate interfaces |
-| Interface segregation | Does each caller use every method it is given? | an interface with methods one caller never needs | an interface per caller's need |
-| Dependency inversion | Can the rules be tested with no database, network or clock? | `new HttpClient()` inside a rule, field injection | pass it in; put an interface at the outside system |
+| Interface segregation | Does each caller use every method it is given? | a method one caller never needs, such as a controller that can see `save` | hide it (package-private), or an interface per caller's need |
+| Dependency inversion | Can the rules be tested with no database, network or clock? | `new HttpClient()` inside a rule, field injection | pass it in; put an interface at the outside system, the database included |
 
 An interface earns its place in two cases: a second implementation exists, or it separates the rules from an outside
-system. An interface over a plain class with one implementation is noise, unless the starter code does it everywhere.
+system. The database is an outside system, so a repository is an interface and its SQL class is hidden behind it. An
+interface over a plain class with one implementation, such as a service, is noise, unless the starter code does it
+everywhere.
+
+```java
+public interface AccountRepository { Account findById(String id); }              // all that a service sees
+@Repository class AccountRepositoryImpl implements AccountRepository { ... }     // package-private, holds the SQL
+
+public class AccountService {
+    public Account find(String id) { ... }                    // controllers call this
+    void save(DbTransaction tx, Account account) { ... }      // package-private: only other services can
+}
+```
 
 ## Example
 
@@ -77,7 +89,7 @@ With the tests green, and before the commit, answer these about the code just wr
 1. Does each class have one job and a name that says it?
 2. Is each rule in one place, on the type whose data it reads?
 3. Do dependencies point inward, can the rules be tested with plain values, and does each service use only its own
-   entity's repository?
+   entity's repository, through its interface?
 4. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
 5. Is there anything here that no requirement needs? Remove it.
 6. Could the user explain why each class exists?
