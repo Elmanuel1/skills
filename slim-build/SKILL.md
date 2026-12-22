@@ -14,6 +14,9 @@ is short, drop an optional slice, not the clean-up.
 
 A new Spring Boot project starts with the `springboot-setup` skill, which turns the build checks on.
 
+Run only the slice's own tests while writing it. When a commit hook runs the full build, the commit is the full run, so
+do not run it twice. Plan the next slice while it runs.
+
 ## Code
 
 1. **Search first.** Use what the starter code or standard library already has before writing a helper.

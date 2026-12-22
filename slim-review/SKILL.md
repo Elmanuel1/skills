@@ -25,6 +25,8 @@ stranger would. When the user asks only for a review, report the findings, chang
 
 ## Report
 
+Write the report before fixing anything, so nothing found is lost.
+
 Give the design check in one line, `S PASS, O FAIL (FeeService), L PASS, I PASS, D PASS, structure PASS`, then one
 line per requirement with its code and test, then only real findings. Order them wrong answers, hidden failures, design,
 the rest. One cause is one row, naming every check it fails:
@@ -33,7 +35,7 @@ the rest. One cause is one row, naming every check it fails:
 | # | Where | Problem | Input or change that shows it | Fix now or note |
 ```
 
-- **Fix now**: a wrong answer, a crash, a hidden failure, any safety finding, a failed design check, a requirement
+- **Fix now**: a wrong answer, a crash, a hidden failure, any safety finding the task leaves room to fix, a failed design check, a requirement
   with no test, code that
   is hard to follow.
 - **Note**: anything else goes under "With more time" in `NOTES.md`. Near the deadline, fix a failed
@@ -47,5 +49,6 @@ When a fix needs a fact the task does not give, state the assumption, or ask if 
 ## Prove it
 
 Fix the findings in one pass, each wrong answer with a test that failed before the fix. Then follow `NOTES.md`,
-or the project's README when there is none, from a clean checkout: install, run, test. Report the actual output. If
+or the project's README when there is none, from a clean checkout: install, run, test, with
+build caches off (`--no-build-cache` in Gradle). Delete data left by manual checks. Report the actual output. If
 something fails or was not run, say so.

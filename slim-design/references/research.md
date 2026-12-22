@@ -39,6 +39,9 @@ Research is done when every decision has an answer. When Design's time runs out 
 
 Search for the general problem only. Never put the task's text, company name, code, data or keys in a search.
 
+Do not cut research to save minutes: a decision changed after the code is written costs more. Before going on, check that
+each row on how companies do it has two opened pages, and search again for any that does not.
+
 ## 3. Decide
 
 For each decision, pick one answer and size it to this task. Large companies solve problems this task may not have, so
