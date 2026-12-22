@@ -16,7 +16,7 @@ line under "left out". Build only the rows that became requirements.
 | An event can never apply | Refuse it with its own error and change nothing. Log it: a person may need to look |
 | A bank speaks its own language | One request type per bank turns its fields and statuses into our own event, at the edge. Several statuses can mean one event, and a step such as `PROCESSING` means none: accept it and change nothing. Refuse a status that is not known, so a money event is never lost in silence |
 | One bank reports on another bank's transfer | Store the bank on the transfer when it is created. Check it before the event is recorded, and answer `404` to any other bank |
-| Bad input | Refuse zero, negative and fractional minor units, unknown accounts and the wrong currency. Set a highest amount, so an amount plus its fee cannot overflow |
+| Bad input | Refuse zero, a negative amount, a part of a cent, unknown accounts and the wrong currency. Set a highest amount that fits the column, also after the fee and conversion. In an integer type, an amount plus its fee can overflow to a negative number and pass the balance check |
 
 ## When the task asks for it
 

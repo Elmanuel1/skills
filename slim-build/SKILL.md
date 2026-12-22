@@ -39,7 +39,7 @@ do not run it twice. Plan the next slice while it runs.
 
 - Parse and validate once, at the edge, into typed values. The core never sees raw input.
 - Bad input is reported with the record and the reason. Never swallow an error or silently skip a record.
-- Money is an integer in minor units or a decimal type, never a float. Keep the currency with the amount.
+- Money is a decimal type (`BigDecimal`, `DECIMAL(19, 2)`), never a float. Use integer minor units when the task sends them. Give every amount the same number of decimals where it enters, because `equals` sees 10.5 and 10.50 as different, and compare with `compareTo`. Keep the currency with the amount.
 - When the system holds or moves money, follow the [ledger rules](references/ledger.md): balanced entries, never edited,
   holds included. For transfers and payments, also follow the [transfer standards](references/transfers.md).
 - Times carry a zone. Pass "now" in as a value.
