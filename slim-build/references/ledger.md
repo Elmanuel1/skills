@@ -13,8 +13,8 @@ Use this when the system holds, moves, refunds or returns money. A report that o
 6. **A stored balance is a copy.** `LedgerService` alone writes it, in the same database transaction as the entries, and a
    test adds up the entries and compares. Do not store or lock a balance for a shared account such as `bank_clearing`:
    every transfer would queue on it. Add up its entries when it is needed.
-7. **One database transaction covers the business record and the ledger.** Put `@Transactional` on the service method that
-   does both, and test that a failure in the second write leaves nothing of the first.
+7. **One database transaction covers the business record and the ledger.** Open it with a visible block in the service
+   method that does both, such as `TransactionTemplate.execute`, and test that a failure in the second write leaves nothing of the first.
 
 ## Tables
 
@@ -47,12 +47,13 @@ accounts.save(account.hold(order), List.of());
 GOOD: the hold is a balanced record, and the ledger owns the balance.
 
 ```java
-@Transactional
 public Transfer create(String idempotencyKey, TransferOrder order) {
-    ...
-    transfers.insert(transfer);
-    ledger.record(LedgerTransaction.hold(transfer));   // checks available, writes the entries, updates the balance
-    return transfer;
+    return transaction.execute(status -> {   // all of this is saved, or none of it
+        ...
+        transfers.insert(transfer);
+        ledger.record(LedgerTransaction.hold(transfer));   // checks available, writes the entries, updates the balance
+        return transfer;
+    });
 }
 ```
 
