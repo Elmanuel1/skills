@@ -49,6 +49,9 @@ do not run it twice. Plan the next slice while it runs.
 - An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it.
   A row
   locked by that read needs no repeat.
+- An idempotency key is unique per caller and operation, never on its own: two callers can pick the same one. Take the
+  caller from its login, or from the account it acts on when there is no login. Compare the amount, currency and the
+  rest of the body, and refuse a mismatch; do not put them in the key, or a changed retry acts twice.
 - Let constraints hold the invariants: unique, foreign key, not null. Index what is filtered and joined on.
 
 ## Tests
