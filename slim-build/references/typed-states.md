@@ -43,9 +43,10 @@ sealed interface Transfer {
 }
 ```
 
-- The stored state and the event are known only at run time, so one `switch`, `apply`, still refuses a bad pair. Give it
-  no `default`: a new state or event then does not compile until it is handled.
-- A flag that changes what is legal, such as "return received", is a state of its own, not a boolean next to the status.
+- The stored state and the event are known only at run time, so one `switch`, `apply`, still refuses a bad pair. Give
+  it no `default`: a new state or event then does not compile until it is handled.
+- A flag that changes what is legal, such as "return received", is a state of its own, not a boolean next to the
+  status.
 - The database keeps a status column. One function turns a row back into its state.
 - Test every state against every event.
 

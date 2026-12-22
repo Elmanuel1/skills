@@ -1,8 +1,8 @@
 # Transfer standards
 
-What a robust transfer service does, on top of the [ledger rules](ledger.md). In design, go through both tables: a row
-the task asks for becomes a requirement, a row it leaves open becomes a question or an assumption, and the rest is one
-line under "left out". Build only the rows that became requirements.
+What a robust transfer service does, on top of the ledger rules in `references/ledger.md`. In design, go through both
+tables: a row the task asks for becomes a requirement, a row it leaves open becomes a question or an assumption, and
+the rest is one line under "left out". Build only the rows that became requirements.
 
 ## Always
 
@@ -22,8 +22,13 @@ line under "left out". Build only the rows that became requirements.
 
 | Feature | Do | Ask first |
 |---|---|---|
-| Between two of our accounts | The same request, service and table as a transfer through a bank. The create method picks the route from the receiver, not the caller. Both start in the same state. After that each route has its own typed states, so a bank event cannot reach a transfer inside. An account id of ours that does not exist is `404`, never sent to a bank as a name. One entry on each, no clearing account. With nobody to wait for, it needs no hold: one `MOVE` changes posted on both. Lock both accounts, by id. Refuse the same account twice | Can the receiver spend it at once? |
+| Between two of our accounts | The same request, service and table as a transfer through a bank. The create method picks the route from the kind of receiver, not the caller. Both start in the same state. After that each route has its own typed states, so a bank event cannot reach a transfer inside. An account id of ours that does not exist is `404`, never sent to a bank as a name. One entry on each, no clearing account. With nobody to wait for, it needs no hold: one `MOVE` changes posted on both. Lock both accounts, by id. Refuse the same account twice | Can the receiver spend it at once? |
 | Fee | One more entry, on our own `fee_income_<currency>` account, in the `HOLD`, `POST` and `CANCEL`. Check available against amount plus fee. The share is a setting, checked at start-up, never a constant in code. Store the fee on the transfer, so a new share leaves old transfers alone | Who pays it, and does a return give it back? |
+| Someone outside receives it | Store name, account number and bank (a BIC), and an optional message of at most 140 characters. The receiver is a sealed type: our account, by id, or someone outside. The kind decides the route, never the start of a text | Which details does the bank need? |
+| Who sends it | The account stores the name and address of its holder; banks check both for fraud and sanctions. The caller sends only the account id. Never log them | Is there a customer record already? |
+| Why it failed | Take the ISO 20022 reason code from the bank event and store only the code. Copy the lists in `assets/iso20022/` of this skill into the project's resources, one for rejections and one for returns, read them once at start-up and keep them in memory. Accept a code that is not in the list: it must not stop the event | Does the bank send ISO codes or its own? |
+| Tracking through every bank | The transfer id is a version 4 UUID without a prefix, the format of the ISO 20022 UETR, and goes to the bank as the reference | |
+| Payment date | Optional; without one, it is today. A repeat without a date matches the stored one, also on the next day. Refuse a date that has passed or is too far ahead. A later date holds the money at confirm, as `SCHEDULED`. A job finds what is due and sends each one in its own transaction, under the row lock, only when it is still `SCHEDULED`. Inside, `CANCEL` the hold and `MOVE` in one transaction. The bank cannot report on it before it is sent | Hold now or on the day? Whose midnight? Who carries the rate? |
 | Currency conversion | Two ledger transactions with the same transfer id, saved together, one per currency, through our own `fx_<currency>` accounts. Read the rate through its own service, with the source behind an interface: a file now, a provider later. Read it before the database transaction opens. Round once, and make no entry for a side that rounds to zero. Through a bank, hold and post both transactions, with clearing in the received currency | Who sets the rate, how to round, and which rate a return uses? |
 | A price that moves, such as an exchange rate | Create every transfer as a quote, on each route: it says how much the receiver gets. Fee, rate, both amounts and an expiry are stored, and no money moves. A confirm uses the stored price, checks the balance for amount plus fee, and moves or holds the money once, so the quote's id is its key. Refuse an expired quote | How long does a price stay fixed? |
 | Settled for less than the hold | `POST` the smaller amount. It resolves the whole hold, so the rest is available again. Refuse more than the hold | Can the rest settle later? |
@@ -76,12 +81,12 @@ and one more), the same request twice, and two at the same moment.
 
 ## Sources
 
-TigerBeetle: [currency exchange](https://docs.tigerbeetle.com/coding/recipes/currency-exchange/),
-[partial post and expiry](https://docs.tigerbeetle.com/coding/two-phase-transfers/),
-[several entries](https://docs.tigerbeetle.com/coding/recipes/multi-debit-credit-transfers/).
-Stripe: [repeated requests](https://docs.stripe.com/api/idempotent_requests),
-[unknown outcomes](https://docs.stripe.com/error-low-level), [webhooks](https://docs.stripe.com/webhooks),
-[refunds](https://docs.stripe.com/refunds).
-[PostgreSQL: lock order](https://www.postgresql.org/docs/current/explicit-locking.html).
-[AWS: transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html).
-The rows on daily limits and on matching the bank's statement have no source here: research them when they are asked.
+TigerBeetle: [currency exchange](https://docs.tigerbeetle.com/coding/recipes/currency-exchange/), [partial post and
+expiry](https://docs.tigerbeetle.com/coding/two-phase-transfers/), [several
+entries](https://docs.tigerbeetle.com/coding/recipes/multi-debit-credit-transfers/). Stripe: [repeated
+requests](https://docs.stripe.com/api/idempotent_requests), [unknown
+outcomes](https://docs.stripe.com/error-low-level), [webhooks](https://docs.stripe.com/webhooks),
+[refunds](https://docs.stripe.com/refunds). [PostgreSQL: lock
+order](https://www.postgresql.org/docs/current/explicit-locking.html). [AWS: transactional
+outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html). The
+rows on daily limits and on matching the bank's statement have no source here: research them when they are asked.

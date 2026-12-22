@@ -10,7 +10,8 @@ terms: "retrying a payment call without charging twice", not the task's own word
 
 Go through this list and keep what the task touches:
 
-- **Data**: money and rounding, a ledger when money is held or moved, time zones, ids, history or current state, storage and indexes
+- **Data**: money and rounding, a ledger when money is held or moved, time zones, ids, history or current state,
+  storage and indexes
 - **Correctness**: duplicate requests, two writers at once, ordering, partial failure, reversals and corrections
 - **Interface**: pagination, error format, versioning, input validation, bulk requests
 - **Outside calls**: timeouts, retries, rate limits, webhooks
@@ -33,14 +34,14 @@ Open and read the pages that matter. A search snippet is not a source. When the 
 page,
 ask it for the exact wording of each claim you rely on. Go straight to an official page you already know.
 
-Keep going until two independent sources agree, or you can say why they differ. One source is enough when it defines the
-behaviour, such as a database's own docs on its locks. Then stop on that decision, even if others are still open.
+Keep going until two independent sources agree, or you can say why they differ. One source is enough when it defines
+the behaviour, such as a database's own docs on its locks. Then stop on that decision, even if others are still open.
 Research is done when every decision has an answer. When Design's time runs out first, mark the rest open and say so.
 
 Search for the general problem only. Never put the task's text, company name, code, data or keys in a search.
 
-Do not cut research to save minutes: a decision changed after the code is written costs more. Before going on, check that
-each row on how companies do it has two opened pages, and search again for any that does not.
+Do not cut research to save minutes: a decision changed after the code is written costs more. Before going on, check
+that each row on how companies do it has two opened pages, and search again for any that does not.
 
 ## 3. Decide
 
@@ -56,8 +57,8 @@ say which part of the pattern to keep and which to leave out.
   (Stripe, Square) | unique key on the request id, saved with the write | key expiry, needed once the table grows |
   two links"
 
-When sources differ, say so in the "Standard pattern" column and give the reason for the side taken in "We do". Official
-docs win over a blog post.
+When sources differ, say so in the "Standard pattern" column and give the reason for the side taken in "We do".
+Official docs win over a blog post.
 
 Take to the user only a decision that the sources leave open and that changes the result. Give both sides in one line
 each, and a recommendation.

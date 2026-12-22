@@ -10,13 +10,13 @@ Produce a plan that fits on one screen, plus the research table. Write no produc
 ## 1. Read what is there
 
 - Read the whole prompt and every starter file. Follow the conventions, language and tools already in place.
-- Look at the real data instead of guessing its shape. For a large file, sample it and compute with a short script;
-  do not print it all into the conversation.
+- Look at the real data instead of guessing its shape. For a large file, sample it and compute with a short script; do
+  not print it all into the conversation.
 - Check what the machine has: language version, database, network. It limits how the result can run.
-- For a new Spring Boot project, start the `springboot-setup` script in the background now. It holds no design decision.
+- For a new Spring Boot project, start the `springboot-setup` script in the background now. It holds no design
+  decision.
 - When there is data, check: record count, field types, missing or null fields, duplicate ids, references that point
-  nowhere, date
-  formats and time zones, how money is stored, and values outside the expected set.
+  nowhere, date formats and time zones, how money is stored, and values outside the expected set.
 
 ## 2. Requirements
 
@@ -29,8 +29,8 @@ Check that every requirement can be exercised from an empty system. If nothing c
 to
 raise.
 
-For a task that moves money, go through the [transfer standards](../slim-build/references/transfers.md) and settle each
-row as asked, assumed or left out.
+For a task that moves money, go through the transfer standards (`references/transfers.md` in the `slim-build` skill)
+and settle each row as asked, assumed or left out.
 
 Ask the user only what changes the result: business rules, scope, what the output looks like. Ask in one batch with the
 plan, after the research, each with a recommended answer. Decide implementation details yourself and list them.
@@ -42,11 +42,10 @@ handle each one, and settle them. Do this before choosing an approach, so the ap
 
 ## 4. Approach
 
-- **Structure**: the pattern that fits, from [code quality](../slim-build/references/code-quality.md), the requirement
-  behind it, and one line per file saying its single job. Say where the next likely requirement would go.
+- **Structure**: the pattern that fits, from code quality (`references/code-quality.md` in the `slim-build` skill), the
+  requirement behind it, and one line per file saying its single job. Say where the next likely requirement would go.
 - **Model**: the types, what identifies each, and which one owns each rule. Store each fact once and derive the rest.
-  Keep a
-  second copy only when a check or speed needs it, and say what keeps the two equal.
+  Keep a second copy only when a check or speed needs it, and say what keeps the two equal.
 - **Access paths**: for each requirement, how the data is looked up. Choose the index, map or sort that serves it.
 - **Simple version and chosen version**, with the time and memory cost of each. Take the faster one when it is about as
   easy to read; otherwise keep the simple one and note when it stops being enough.

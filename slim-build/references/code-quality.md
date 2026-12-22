@@ -11,8 +11,8 @@ requirement should land in one place.
 | A file or stream turned into a result | functional core, thin shell | read -> parse -> pure functions -> print |
 | An outside system: payment, email, another API | port and adapter, for that system only | the core owns the interface, the adapter implements it |
 | Behaviour that differs by type or plan | strategy, or a sealed type with an exhaustive switch | one class or case per variant |
-| A record that moves between states | one type per state, see [typed states](typed-states.md) | `pending.settle()` returns `Settled`; an illegal move does not compile |
-| Money that is held, moved or returned | a double-entry ledger, see [ledger](ledger.md) | one ledger service writes balanced entries and the balance |
+| A record that moves between states | one type per state, see `references/typed-states.md` | `pending.settle()` returns `Settled`; an illegal move does not compile |
+| Money that is held, moved or returned | a double-entry ledger, see `references/ledger.md` | one ledger service writes balanced entries and the balance |
 | Another part must react to a change | an event saved with the change | the writer does not know who listens |
 
 - Start with the first row that fits, and add another only for a requirement `R<n>` you can name. A pattern with no
@@ -64,7 +64,8 @@ public interface TransferService {
 }
 ```
 
-GOOD: the action is public. The lock and the state change stay inside, and `BankEventService` only records the event id.
+GOOD: the action is public. The lock and the state change stay inside, and `BankEventService` only records the event
+id.
 
 ```java
 public interface TransferService {

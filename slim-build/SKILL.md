@@ -8,9 +8,9 @@ description: Write the code and its tests for an approved small plan, one workin
 For each slice: write a test for the requirement, write the least code that passes it, run the tests, clean the design,
 commit. Do not start the next slice on a red test.
 
-**Code quality comes before more features.** Read [code quality](references/code-quality.md) before the first slice: the
-structure for the problem and SOLID as checks. Answer its "After each slice" questions before every commit. When time
-is short, drop an optional slice, not the clean-up.
+**Code quality comes before more features.** Read [code quality](references/code-quality.md) before the first slice:
+the structure for the problem and SOLID as checks. Answer its "After each slice" questions before every commit. When
+time is short, drop an optional slice, not the clean-up.
 
 A new Spring Boot project starts with the `springboot-setup` skill, which turns the build checks on.
 
@@ -29,8 +29,8 @@ do not run it twice. Plan the next slice while it runs.
    and nullable fields that must agree. When some moves between states are illegal, give each state its own
    [type](references/typed-states.md).
 7. **Inline a private method with one caller.** Extract it when a second caller appears.
-8. **Small files, one reason to change.** Every service and repository is an interface with a hidden implementation. Add
-   any other interface only for a second implementation or an outside system.
+8. **Small files, one reason to change.** Every service and repository is an interface with a hidden implementation.
+   Add any other interface only for a second implementation or an outside system.
 9. **A service uses exactly one repository, its own entity's.** `TransferService` takes `TransferRepository` and
    `AccountService`, never `AccountRepository`. Its public methods are whole actions, not steps.
 10. **Comment only the why** that the code cannot show.
@@ -39,9 +39,13 @@ do not run it twice. Plan the next slice while it runs.
 
 - Parse and validate once, at the edge, into typed values. The core never sees raw input.
 - Bad input is reported with the record and the reason. Never swallow an error or silently skip a record.
-- Money is a decimal type (`BigDecimal`), never a float. Use integer minor units when the task sends them. Keep the currency with the amount, as an enum that knows its number of decimals (USD 2, JPY 0, KWD 3), never as text. The currency sets the decimals where an amount enters, is read or is rounded, because `equals` sees 10.5 and 10.50 as different; compare with `compareTo`. Refuse an amount with too many decimals. Size the column for the currency with the most: `DECIMAL(19, 3)`.
-- When the system holds or moves money, follow the [ledger rules](references/ledger.md): balanced entries, never edited,
-  holds included. For transfers and payments, also follow the [transfer standards](references/transfers.md).
+- Money is a decimal type (`BigDecimal`), never a float. Use integer minor units when the task sends them. Keep the
+  currency with the amount, as an enum that knows its number of decimals (USD 2, JPY 0, KWD 3), never as text. The
+  currency sets the decimals where an amount enters, is read or is rounded, because `equals` sees 10.5 and 10.50 as
+  different; compare with `compareTo`. Refuse an amount with too many decimals. Size the column for the currency with
+  the most: `DECIMAL(19, 3)`.
+- When the system holds or moves money, follow the [ledger rules](references/ledger.md): balanced entries, never
+  edited, holds included. For transfers and payments, also follow the [transfer standards](references/transfers.md).
 - Times carry a zone. Pass "now" in as a value.
 - Build a map once instead of scanning a list inside a loop. Give sorted output a tie-breaker so runs are repeatable.
 
@@ -51,8 +55,7 @@ do not run it twice. Plan the next slice while it runs.
 - One transaction per business change, short, with no network call inside. Open it as a visible block, and make every
   method that locks or writes take the [open transaction](references/typed-states.md) as a parameter.
 - An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it.
-  A row
-  locked by that read needs no repeat.
+  A row locked by that read needs no repeat.
 - An idempotency key is unique per caller and operation: two callers can pick the same one. Take the caller from its
   login, or from the account it acts on when there is no login. The task's own words win: when it refuses the same key
   with any other body, and the account is in the body, the key is unique for the whole operation. When the lock does

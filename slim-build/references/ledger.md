@@ -5,18 +5,19 @@ Use this when the system holds, moves, refunds or returns money. A report that o
 ## Rules
 
 1. **Every change is a ledger transaction, holds included.** No code changes a balance without writing one.
-2. **Its entries add up to zero.** Money that leaves one account arrives in another. The other side of a bank transfer is
-   an account of our own, such as `bank_clearing`. One currency per ledger transaction.
-3. **Nothing is edited or deleted.** A mistake, a return or a refund is a new ledger transaction that points at the first.
+2. **Its entries add up to zero.** Money that leaves one account arrives in another. The other side of a bank transfer
+   is an account of our own, such as `bank_clearing`. One currency per ledger transaction.
+3. **Nothing is edited or deleted.** A mistake, a return or a refund is a new ledger transaction that points at the
+   first.
 4. **A hold has two phases.** `HOLD` reserves the money. Later, one `POST` or one `CANCEL` resolves it, never both.
 5. **Available = posted - held.** Check it when the hold is made, under the account's lock.
 6. **A stored balance is a copy.** `LedgerService` alone changes it, in the same database transaction as the entries:
    it calls `AccountService.save(tx, account)`, and nothing else does. A test adds up the entries and compares. Do not
    store or lock a balance for a shared account such as `bank_clearing`: every transfer would queue on it. Add up its
    entries when it is needed.
-7. **One database transaction covers the business record and the ledger.** Open it as a visible block in the
-   service method that does both, and pass the [open transaction](typed-states.md) to each write. Test that a failure in
-   the second write leaves nothing of the first.
+7. **One database transaction covers the business record and the ledger.** Open it as a visible block in the service
+   method that does both, and pass the open transaction (`references/typed-states.md`) to each write. Test that a
+   failure in the second write leaves nothing of the first.
 
 ## Tables
 
@@ -26,7 +27,7 @@ ledger_entries      (id, ledger_transaction_id, account_id, amount, currency)   
 ```
 
 `resolves_id UNIQUE` lets the database refuse a second `POST` or `CANCEL` of a hold, and a second reversal of a post.
-Fees, conversion, partial amounts and the other transfer features are in [transfer standards](transfers.md).
+Fees, conversion, partial amounts and the other transfer features are in `references/transfers.md`.
 
 ## Example: a 10.00 transfer from `acc_1`
 
