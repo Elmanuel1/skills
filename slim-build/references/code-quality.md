@@ -73,7 +73,8 @@ With the tests green, and before the commit, answer these about the code just wr
 
 1. Does each class have one job and a name that says it?
 2. Is each rule in one place, on the type whose data it reads?
-3. Do dependencies point inward, and can the rules be tested with plain values?
+3. Do dependencies point inward, can the rules be tested with plain values, and does each service use only its own
+   entity's repository?
 4. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
 5. Is there anything here that no requirement needs? Remove it.
 6. Could the user explain why each class exists?

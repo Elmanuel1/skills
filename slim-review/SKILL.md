@@ -17,8 +17,8 @@ stranger would. When the user asks only for a review, report the findings, chang
 3. **Errors.** Every failure is visible and says what was wrong with which record. Nothing is swallowed.
 4. **Cost.** Name the slowest step and its complexity. Look for a scan inside a loop, repeated parsing, a query per row.
 5. **Design.** Go through the SOLID table in [code quality](../slim-build/references/code-quality.md) row by row, then
-   "Pick the structure from the problem". Give each one PASS, or FAIL with the class that shows it. "Looks clean" is not
-   an answer.
+   "Pick the structure from the problem". A service that uses another entity's repository fails. Give each one PASS,
+   or FAIL with the class that shows it. "Looks clean" is not an answer.
 6. **Reading.** Unclear names, nested conditions, duplicated logic, a layer or option nothing uses.
 7. **Safety.** No secrets or personal data. Input is not trusted in SQL, shell commands or file paths.
 8. **Leftovers.** Debug output, dead code, unused dependencies, TODOs, generated files in git.
