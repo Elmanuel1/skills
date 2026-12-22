@@ -5,13 +5,13 @@ description: Entry point for a small, time-boxed change in one repo. Runs design
 
 # Slim SDLC
 
-One main conversation, four stages, one stop for approval. No subagents, no web research unless a dependency's
-behaviour is unknown, no ADR, no PRD. Tokens and minutes are both limited.
+One main conversation, four stages, one stop for approval. No subagents, no ADR, no PRD. Tokens and minutes are both
+limited, so spend them where they settle decisions: Design researches how established companies solve the hard parts.
 
 | Stage | Skill | Share of the time | Exit |
 |---|---|---|---|
-| 1. Design | `slim-design` | 15% | the user approves a one-screen plan |
-| 2. Build and test | `slim-build` | 55% | every requirement works and has a passing test |
+| 1. Design | `slim-design`, research included | 25% | the user approves a one-screen plan |
+| 2. Build and test | `slim-build` | 45% | every requirement works and has a passing test |
 | 3. Review | `slim-review` | 15% | findings fixed, clean run from scratch |
 | 4. Walk-through | below | 15% | the user can explain and change every part |
 
@@ -29,7 +29,7 @@ behaviour is unknown, no ADR, no PRD. Tokens and minutes are both limited.
 Keep it short and update it at each stage exit:
 
 - **How to run** and how to test, as exact commands
-- **Decisions**: what was chosen, over what, and why
+- **Decisions**: what was chosen, over what, why, and the sources from the research
 - **Assumptions** made where the task was silent
 - **AI use**: what the AI wrote, what the user decided or changed
 - **With more time**: what comes next, and what would break first at 100 times the data
