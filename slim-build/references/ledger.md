@@ -17,7 +17,7 @@ Use this when the system holds, moves, refunds or returns money. A report that o
 6. **A stored balance is a copy.** `LedgerService` alone changes it, in the same database transaction as the entries:
    it calls `AccountService.save(tx, account)`, and nothing else does. A test adds up the entries and compares. Do not
    store or lock a balance for a shared account such as `bank_clearing`: every transfer would queue on it. Add up its
-   entries when it is needed.
+   entries when it is needed. "Which accounts store a balance" below has the choice.
 7. **One database transaction covers the business record and the ledger.** Open it as a visible block in the service
    method that does both, and pass the open transaction (`references/typed-states.md`) to each write. Test that a
    failure in the second write leaves nothing of the first.
@@ -92,10 +92,38 @@ Also test:
 - Many holds at the same moment never pass the available balance.
 - A hold is resolved once, also when two events arrive at the same moment.
 
+## Which accounts store a balance
+
+Ask one thing: must a payment check the money first?
+
+| Account | Balance | Why |
+|---|---|---|
+| A wallet | Stored, changed under its row lock in the same transaction | It can run out, so payments must take turns |
+| Our own: clearing, fees, exchange | Entries only, no lock | It is never refused, and every payment touches it |
+| Our own, and its balance is read often | Entries, plus a saved total | Adding up the whole history gets slow |
+
+A saved total has the account, the currency, the total and the last entry it counted. A job moves it forward.
+
+`balance = saved total (3.50, up to entry 3) + newer entries (1.00 + 0.25) = 4.75`
+
+- Entry ids are given out before the commit, so a lower id can appear later. Move the total only up to a point where
+  every earlier transaction has finished, or that entry is never counted.
+- Never decide on a wallet's payment from a saved total and newer entries without a lock: two payments would both see
+  the same money.
+- Compare stored balances and saved totals with their entries regularly while the service runs, not only in tests.
+- Build the saved total only when something reads that balance often.
+
+A database made for ledgers can avoid row locks: TigerBeetle applies transfers one after another on one core, in
+batches, with the balance logic inside the database. On PostgreSQL, keep the lock short: no network call while it is held.
+
 ## Sources
 
 [TigerBeetle: two-phase transfers](https://docs.tigerbeetle.com/coding/two-phase-transfers/) and
 [debit and credit](https://docs.tigerbeetle.com/concepts/debit-credit/),
 [Modern Treasury: transaction status](https://docs.moderntreasury.com/ledgers/docs/transaction-status-and-balances),
 [Square: Books](https://developer.squareup.com/blog/books-an-immutable-double-entry-accounting-database-service/),
-[Stripe: Ledger](https://stripe.dev/blog/ledger-stripe-system-for-tracking-and-validating-money-movement).
+[Stripe: Ledger](https://stripe.dev/blog/ledger-stripe-system-for-tracking-and-validating-money-movement),
+[Modern Treasury: cached balances, updated with the entry or later](https://www.moderntreasury.com/journal/how-to-scale-a-ledger-part-vi),
+[TigerBeetle: busy accounts](https://docs.tigerbeetle.com/concepts/oltp/) and
+[one core, in batches](https://docs.tigerbeetle.com/concepts/performance/). No source states the split between wallets and
+our own accounts as one rule: it follows from these.
