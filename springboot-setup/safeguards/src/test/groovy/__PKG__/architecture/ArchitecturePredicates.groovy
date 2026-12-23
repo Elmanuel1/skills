@@ -269,14 +269,16 @@ class ArchitecturePredicates {
         new ArchCondition<JavaMethod>('be called from production code') {
             @Override
             void check(JavaMethod method, ConditionEvents events) {
-                def owner = method.owner
-                def inherited = (owner.allRawInterfaces + owner.allRawSuperclasses).any { parent ->
-                    parent.methods.any { overrides(method, it) }
-                }
-                if (!inherited && !calledByAFramework(method) && method.accessesToSelf.empty) {
+                if (!overridesAParent(method) && !calledByAFramework(method) && method.accessesToSelf.empty) {
                     events.add(SimpleConditionEvent.violated(method, "${method.fullName} is never called in ${method.sourceCodeLocation}"))
                 }
             }
+        }
+    }
+
+    static boolean overridesAParent(JavaMethod method) {
+        (method.owner.allRawInterfaces + method.owner.allRawSuperclasses).any { parent ->
+            parent.methods.any { overrides(method, it) }
         }
     }
 
@@ -293,17 +295,26 @@ class ArchitecturePredicates {
         method.annotations.any { it.rawType.simpleName ==~ /.*Listener|Scheduled|Schedules|PostConstruct|PreDestroy|Bean|ServiceActivator/ }
     }
 
-    static ArchCondition<JavaMethod> haveMoreThanOneCaller() {
-        new ArchCondition<JavaMethod>('be called from more than one place') {
+    // One use by another class is that class's need. One use by its own class is a piece of the caller with a name.
+    static ArchCondition<JavaMethod> notServeOneCallerInTheirOwnClass() {
+        new ArchCondition<JavaMethod>('not be used just once, by their own class') {
             @Override
             void check(JavaMethod method, ConditionEvents events) {
                 def callers = method.accessesToSelf
-                if (callers.size() == 1) {
+                if (callers.size() == 1 && callers.first().originOwner == method.owner
+                        && !writtenByTheCompiler(method) && !overridesAParent(method) && !calledByAFramework(method)) {
                     events.add(SimpleConditionEvent.violated(method,
                             "${method.fullName} is only called from ${callers.first().origin.fullName} in ${method.sourceCodeLocation}"))
                 }
             }
         }
+    }
+
+    // The accessors of a record, and values() and valueOf() of an enum.
+    static boolean writtenByTheCompiler(JavaMethod method) {
+        def owner = method.owner
+        (owner.record && method.rawParameterTypes.empty && owner.fields.any { it.name == method.name }) ||
+                (owner.enum && method.name in ['values', 'valueOf'])
     }
 
     // The package segments after the base package; empty for the base package itself.

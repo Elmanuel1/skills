@@ -29,7 +29,9 @@ once: by the commit hook when it runs the full build, otherwise by you. Plan the
 6. **Make wrong states hard to build.** Group values that travel together. Use an enum or a tagged union, not strings
    and nullable fields that must agree. When some moves between states are illegal, give each state its own
    [type](references/typed-states.md).
-7. **Inline a private method with one caller.** Extract it when a second caller appears.
+7. **No method that is used just once in its own class**, whatever its visibility. Write its lines in the caller, and
+   extract it when a second caller appears. Do not make it public, or move it to a new class, only to get past this.
+   Methods that an interface or a framework needs are fine.
 8. **Small files, one reason to change.** Every service and repository is an interface with a hidden implementation.
    Add any other interface only for a second implementation or an outside system.
 9. **A service uses exactly one repository, its own entity's.** `TransferService` takes `TransferRepository` and

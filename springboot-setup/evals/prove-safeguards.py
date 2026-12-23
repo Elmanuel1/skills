@@ -89,6 +89,10 @@ ARCHITECTURE = {
     "uncalled.Base": "public abstract class Base { public abstract void close(); public void post(String id) { } }",
     "uncalled.UnusedService": """public class UnusedService extends Base { @Deprecated public void old() { } public void post(int id) { }
             @org.springframework.context.event.EventListener public void listen() { } @Override public void close() { } }""",
+    "once.Steps": """public class Steps { public int run() { return open() + shared() + shared() + new Inner().inner(); }
+            int open() { return 1; } int shared() { return 2; } int outside() { return 3; }
+            static class Inner { int inner() { return 4; } } }""",
+    "once.StepsCaller": "public class StepsCaller { public int call() { return new Steps().outside(); } }",
     "models.stored.Mapped": """public class Mapped { @org.springframework.data.annotation.Id public String id = ""; }""",
     "models.stored.Stored": "public class Stored { public org.springframework.data.repository.CrudRepository rows() { throw new IllegalStateException(); } }",
     "models.stored.Client": "public class Client { public okhttp3.OkHttpClient http() { throw new IllegalStateException(); } }",
@@ -207,6 +211,9 @@ def precision(cases):
         ("old()", True), ("post(int)", True), ("listen()", False), ("close()", False))}
     wrong = [f"{m}: expected {'a' if expected else 'no'} violation for an uncalled method"
              for m, expected in methods.items() if called(m) != expected]
+    once = {"Steps.open()": True, "Steps.shared()": False, "Steps.outside()": False, "Steps$Inner.inner()": False}
+    wrong += [f"{m}: expected {'a' if expected else 'no'} violation for a method used once"
+              for m, expected in once.items() if (f"{BASE}.once.{m} is only called from" in text) != expected]
     types = {f"{BASE}.models.stored.Mapped": False, f"{BASE}.models.stored.Stored": True, f"{BASE}.models.stored.Client": True}
     model = re.search(r"The model does not depend on.*?(?=Architecture Violation|$)", text, re.S)
     named = model[0] if model else ""
