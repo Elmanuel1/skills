@@ -68,7 +68,8 @@ return database.inTransaction(tx -> {   // all of this is saved, or none of it
 ```
 
 - Repository methods take it too, not only services. An architecture test checks it for every `insert`, `update`,
-  `delete` and `ForUpdate` method, and keeps other code from opening transactions.
+  `delete` and `ForUpdate` method, and keeps other code from opening transactions. The exception is a single insert
+  with nothing to save next to it, such as a quote: one statement needs no block. Name that method in the test.
 - `tx` proves that a transaction is open; it does not carry the connection. The repositories must use the same
   `DataSource` as the transaction manager, through `JdbcClient` or `JdbcTemplate`, so that their writes join it.
 - Never store `tx` in a field. Rust refuses to use it after the block ends; Java does not.

@@ -54,7 +54,8 @@ once: by the commit hook when it runs the full build, otherwise by you. Plan the
 
 - No query inside a loop. Bind parameters; never build SQL from strings.
 - One transaction per business change, short, with no network call inside. Open it as a visible block, and make every
-  method that locks or writes take the [open transaction](references/typed-states.md) as a parameter.
+  method that locks or writes take the [open transaction](references/typed-states.md) as a parameter. A single
+  insert that nothing else must be saved with needs no block: one statement is already saved whole or not at all.
 - An `UPDATE` that follows a read repeats what was read in its `WHERE`; 0 matched rows means someone else changed it. A
   row locked by that read needs no repeat.
 - An idempotency key is unique per caller and operation: two callers can pick the same one. Take the caller from its
