@@ -83,7 +83,8 @@ Three checks run after every API test, in a shared `cleanup()`, and after each s
 SELECT currency FROM ledger_entries GROUP BY currency HAVING SUM(amount) <> 0;
 
 SELECT t.id FROM ledger_transactions t LEFT JOIN ledger_entries e ON e.ledger_transaction_id = t.id
-GROUP BY t.id HAVING COUNT(e.amount) < 2 OR COUNT(e.amount) <> COUNT(*) OR SUM(e.amount) <> 0 OR COUNT(DISTINCT e.currency) <> 1;
+GROUP BY t.id HAVING COUNT(e.amount) < 2 OR COUNT(e.amount) <> COUNT(*) OR COUNT(e.currency) <> COUNT(*)
+    OR SUM(e.amount) <> 0 OR COUNT(DISTINCT e.currency) <> 1;
 ```
 
 Also test:

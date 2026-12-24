@@ -86,8 +86,13 @@ ARCHITECTURE = {
     "billing.RefundService": """public class RefundService { public Object refund() { return org.springframework.http.HttpStatus.OK; }
             public Object client() { return java.net.http.HttpClient.newHttpClient(); } }""",
     "billing.PaidServiceImpl": "public class PaidServiceImpl { public boolean isPaid() { return true; } }",
-    "uncalled.Base": "public abstract class Base { public abstract void close(); public void post(String id) { } }",
-    "uncalled.UnusedService": """public class UnusedService extends Base { @Deprecated public void old() { } public void post(int id) { }
+    "uncalled.Base": """public abstract class Base extends {base}.uncalled.other.Hidden { public abstract void close();
+            public void post(String id) { } public void send(Object id) { } void tidy() { } }""",
+    "uncalled.other.Hidden": "public abstract class Hidden { void purge() { } }",
+    "uncalled.Handler": "public interface Handler<T> { void handle(T event); }",
+    "uncalled.UnusedService": """public class UnusedService extends Base implements Handler<String> { @Deprecated public void old() { }
+            public void post(int id) { } public void send(String id) { } public void purge() { }
+            @Override public void tidy() { } @Override public void handle(String event) { }
             @org.springframework.context.event.EventListener public void listen() { } @Override public void close() { } }""",
     "once.Steps": """public class Steps { public int run() { return open() + shared() + shared() + new Inner().inner(); }
             int open() { return 1; } int shared() { return 2; } int outside() { return 3; }
@@ -208,12 +213,14 @@ def precision(cases):
     text = html.unescape("".join(body for _, body in cases))
     called = lambda method: f"{method} is never called" in text
     methods = {f"{BASE}.uncalled.UnusedService.{m}": expected for m, expected in (
-        ("old()", True), ("post(int)", True), ("listen()", False), ("close()", False))}
+        ("old()", True), ("post(int)", True), ("send(java.lang.String)", True), ("purge()", True),
+        ("tidy()", False), ("handle(java.lang.String)", False), ("listen()", False), ("close()", False))}
     wrong = [f"{m}: expected {'a' if expected else 'no'} violation for an uncalled method"
              for m, expected in methods.items() if called(m) != expected]
     once = {"Steps.open()": True, "Steps.shared()": False, "Steps.outside()": False, "Steps$Inner.inner()": False}
     wrong += [f"{m}: expected {'a' if expected else 'no'} violation for a method used once"
               for m, expected in once.items() if (f"{BASE}.once.{m} is only called from" in text) != expected]
+    wrong += ["a generic override is reported as used once"] if "UnusedService.handle(java.lang.String) is only called" in text else []
     types = {f"{BASE}.models.stored.Mapped": False, f"{BASE}.models.stored.Stored": True, f"{BASE}.models.stored.Client": True}
     model = re.search(r"The model does not depend on.*?(?=Architecture Violation|$)", text, re.S)
     named = model[0] if model else ""

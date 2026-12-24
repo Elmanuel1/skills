@@ -277,18 +277,29 @@ class ArchitecturePredicates {
     }
 
     static boolean overridesAParent(JavaMethod method) {
+        def signatures = ([method] + bridgesTo(method)).collect { it.rawParameterTypes*.name }
         (method.owner.allRawInterfaces + method.owner.allRawSuperclasses).any { parent ->
-            parent.methods.any { overrides(method, it) }
+            parent.methods.any {
+                it.name == method.name && it.rawParameterTypes*.name in signatures && isInherited(it, method.owner)
+            }
         }
     }
 
-    // A generic parent's parameter is its bound (Object), so a wider type counts as the same parameter.
-    static boolean overrides(JavaMethod method, JavaMethod parent) {
-        def own = method.rawParameterTypes
-        def inherited = parent.rawParameterTypes
-        method.name == parent.name && own.size() == inherited.size() &&
-                !parent.modifiers.any { it in [JavaModifier.PRIVATE, JavaModifier.STATIC] } &&
-                [own, inherited].transpose().every { mine, theirs -> mine.isAssignableTo(theirs.name) }
+    // For an override of a generic parent's handle(T), the compiler adds a handle(Object) that calls it.
+    static Collection<JavaMethod> bridgesTo(JavaMethod method) {
+        method.owner.methods.findAll { bridge ->
+            JavaModifier.BRIDGE in bridge.modifiers && bridge.methodCallsFromSelf.any {
+                it.target.name == method.name && it.target.owner == method.owner &&
+                        it.target.rawParameterTypes*.name == method.rawParameterTypes*.name
+            }
+        }
+    }
+
+    static boolean isInherited(JavaMethod method, JavaClass child) {
+        def modifiers = method.modifiers
+        !(JavaModifier.PRIVATE in modifiers) && !(JavaModifier.STATIC in modifiers) &&
+                (JavaModifier.PUBLIC in modifiers || JavaModifier.PROTECTED in modifiers
+                        || method.owner.packageName == child.packageName)
     }
 
     static boolean calledByAFramework(JavaMethod method) {

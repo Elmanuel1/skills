@@ -38,8 +38,9 @@ rest. One cause is one row, naming every check it fails:
 | # | Where | Problem | Input or change that shows it | Fix now or note |
 ```
 
-- **Fix now**: a wrong answer, a crash, a hidden failure, a secret in the code, any other safety finding the task
-  leaves room to fix, a failed design check, a requirement with no test, code that is hard to follow.
+- **Fix now**: a wrong answer, a crash, a hidden failure, any safety finding, a failed design check, a
+  requirement with no test, code that is hard to follow. When a safety finding cannot be fixed in the time left, do not
+  hand over: tell the user and let them decide.
 - **Note**: anything else goes under "With more time" in `NOTES.md`. Near the deadline, fix a failed design check only
   when it is small and the tests cover it; otherwise note it with the fix you would make.
 

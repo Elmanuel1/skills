@@ -17,7 +17,7 @@ python3 <this skill's folder>/scripts/new-project.py <target-dir> <base-package>
    command-line task that reads JSON: `--deps lombok --add org.springframework.boot:spring-boot-starter-jackson`. The
    script stops for a dependency that needs a build plugin of its own, such as `native` or `vaadin`.
    It always makes a Java project on Spring Boot 4 and the newest long-term-support Java. When the task demands another
-   version or language, say so before running it.
+   version or language, do not run it: say so and agree on another setup first.
 3. **Run it in the background** and read the requirements meanwhile. It downloads every dependency once to checksum it,
    so it takes a few minutes. The target may already hold files such as a README; a README or `.gitignore` is kept. It
    stops if there is already a build file, a `src` folder or another file it would write, so code written meanwhile
