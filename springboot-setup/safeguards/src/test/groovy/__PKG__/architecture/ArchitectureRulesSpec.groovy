@@ -24,7 +24,7 @@ import static __PACKAGE__.architecture.ArchitecturePredicates.*
 // The package layout is <base>.<layer>.<entity>. Shared code lives in <base>.exception, config, database or clients.
 class ArchitectureRulesSpec extends Specification {
 
-    static final String CRUD_VERBS = '(find|insert|update|upsert|save|delete|exists|count)([A-Z0-9].*)?'
+    static final String CRUD_VERBS = '(find|insert|update|upsert|save|delete|count)([A-Z0-9].*)?'
 
     @Shared
     JavaClasses production = new ClassFileImporter()
@@ -85,7 +85,7 @@ class ArchitectureRulesSpec extends Specification {
             methods().that().areDeclaredInClassesThat(REPOSITORY).and().arePublic()
                     .and().doNotHaveModifier(JavaModifier.SYNTHETIC).and().doNotHaveModifier(JavaModifier.BRIDGE)
                     .should().haveNameMatching(CRUD_VERBS)
-                    .as('Public repository methods are named find/insert/update/upsert/save/delete/exists/count'),
+                    .as('Public repository methods are named find/insert/update/upsert/save/delete/count'),
 
             classes().that(REPOSITORY).should(notDependOnServicesOrOtherRepositories())
                     .as('Repositories do not depend on services or other repositories'),

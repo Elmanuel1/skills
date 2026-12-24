@@ -76,7 +76,7 @@ ARCHITECTURE = {
             public InvoiceService(Clock clock, OrderRepository orders) { this.clock = clock; this.orders = orders; }
             public boolean isPaid() { return once(); }
             private boolean once() { if (new Date().getTime() > clock.millis()) { throw new RuntimeException(); } return true; } }""",
-    "repositories.order.OrderRepository": "public interface OrderRepository { void save(String id); }",
+    "repositories.order.OrderRepository": "public interface OrderRepository { void save(String id); boolean existsById(String id); long countAll(); }",
     "services.charge.ChargeService": """import {base}.repositories.order.OrderRepository;
         public class ChargeService { public void charge(OrderRepository orders) { orders.save("a"); } }""",
     "billing.LedgerService": "public interface LedgerService { void post(org.jooq.DSLContext db); }",
@@ -97,6 +97,8 @@ ARCHITECTURE = {
     "once.Steps": """public class Steps { public int run() { return open() + shared() + shared() + new Inner().inner(); }
             int open() { return 1; } int shared() { return 2; } int outside() { return 3; }
             static class Inner { int inner() { return 4; } } }""",
+    "once.Colour": """public enum Colour { RED; private static int values(int a) { return a; } private static int valueOf(int a) { return a; }
+            public static int all() { return values(1) + valueOf(2) + values().length + valueOf("RED").ordinal(); } }""",
     "once.StepsCaller": "public class StepsCaller { public int call() { return new Steps().outside(); } }",
     "models.stored.Mapped": """public class Mapped { @org.springframework.data.annotation.Id public String id = ""; }""",
     "models.stored.Stored": "public class Stored { public org.springframework.data.repository.CrudRepository rows() { throw new IllegalStateException(); } }",
@@ -217,10 +219,14 @@ def precision(cases):
         ("tidy()", False), ("handle(java.lang.String)", False), ("listen()", False), ("close()", False))}
     wrong = [f"{m}: expected {'a' if expected else 'no'} violation for an uncalled method"
              for m, expected in methods.items() if called(m) != expected]
-    once = {"Steps.open()": True, "Steps.shared()": False, "Steps.outside()": False, "Steps$Inner.inner()": False}
+    once = {"Steps.open()": True, "Steps.shared()": False, "Steps.outside()": False, "Steps$Inner.inner()": False,
+            "Colour.values(int)": True, "Colour.valueOf(int)": True, "Colour.values()": False, "Colour.valueOf(java.lang.String)": False}
     wrong += [f"{m}: expected {'a' if expected else 'no'} violation for a method used once"
               for m, expected in once.items() if (f"{BASE}.once.{m} is only called from" in text) != expected]
     wrong += ["a generic override is reported as used once"] if "UnusedService.handle(java.lang.String) is only called" in text else []
+    named_wrong = {"existsById(java.lang.String)": True, "countAll()": False}
+    wrong += [f"{m}: expected {'a' if expected else 'no'} violation for a repository method name" for m, expected in named_wrong.items()
+              if (f"OrderRepository.{m}> does not have name matching" in text) != expected]
     types = {f"{BASE}.models.stored.Mapped": False, f"{BASE}.models.stored.Stored": True, f"{BASE}.models.stored.Client": True}
     model = re.search(r"The model does not depend on.*?(?=Architecture Violation|$)", text, re.S)
     named = model[0] if model else ""

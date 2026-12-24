@@ -70,6 +70,15 @@ once: by the commit hook when it runs the full build, otherwise by you. Plan the
   /transfers`: the first transfer comes back. In SQL, without a login: `UNIQUE (account_id, idempotency_key)` on
   `transfers`, and the same on `refunds`. With a login: `UNIQUE (caller_id, idempotency_key)`, because two people can
   share an account.
+- A repository has a `find` that returns the record, never an `exists` that says yes or no: the rule that reads the
+  record then stays in the model, not hidden in the SQL.
+- Save a new record with a plain `insert`. The unique constraint refuses a duplicate, and the repository turns that
+  error into a named exception. When a repeat must get the first answer, find the record before the insert, under a
+  lock that both requests take: PostgreSQL refuses every other statement of a transaction after a failed insert.
+  - BAD: `if (!events.insertIfNew(tx, event) && !events.exists(event)) { throw ... }`, with `ON CONFLICT DO NOTHING`.
+  - GOOD: lock the transfer, `events.findByBankAndEventId(bank, id)`. Found: the model checks that it is the same
+    event, and the service skips it. Not found: `events.insert(tx, event)`, which throws when another transfer just
+    used the id.
 - Let constraints hold the invariants: unique, foreign key, not null. Index what is filtered and joined on.
 
 ## Tests

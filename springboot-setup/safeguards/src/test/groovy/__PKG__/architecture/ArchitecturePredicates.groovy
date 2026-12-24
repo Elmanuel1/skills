@@ -325,7 +325,8 @@ class ArchitecturePredicates {
     static boolean writtenByTheCompiler(JavaMethod method) {
         def owner = method.owner
         (owner.record && method.rawParameterTypes.empty && owner.fields.any { it.name == method.name }) ||
-                (owner.enum && method.name in ['values', 'valueOf'])
+                (owner.enum && method.name == 'values' && method.rawParameterTypes.empty) ||
+                (owner.enum && method.name == 'valueOf' && method.rawParameterTypes*.name == [String.name])
     }
 
     // The package segments after the base package; empty for the base package itself.

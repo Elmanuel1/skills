@@ -9,7 +9,7 @@ the rest is one line under "left out". Build only the rows that became requireme
 | Risk | Do |
 |---|---|
 | The same request arrives twice | A key unique per account and operation. Same body: the first transfer. Other body: refuse |
-| The same bank event arrives twice | The bank and its event id are one unique key, inserted in the same transaction as its effect. Two banks can use the same id |
+| The same bank event arrives twice | The bank and its event id are one unique key, inserted in the same transaction as its effect. Lock the transfer and find the id first: the same event again is skipped, and an id used for something else is refused. Two banks can use the same id |
 | Events arrive out of order | Each state accepts or refuses each event. An early one that is still true is remembered, not lost |
 | Two requests spend the same money | Lock the account row, then check available, then write |
 | Two transfers block each other | Take locks in one order everywhere: the quote or the transfer, then accounts by id, or balances by account and currency |
