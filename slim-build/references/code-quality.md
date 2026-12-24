@@ -24,6 +24,58 @@ requirement should land in one place.
   and `save` in the right order, the action is in the wrong service: move it to the one that owns the changed state.
 - When the starter code already has a structure, follow it.
 
+## Write it to be read
+
+A reader who knows the task, and has never seen the code, follows a method once from top to bottom, and opens no other
+file to do it. Code that has to be explained is not finished.
+
+1. **Say the method in plain words first:** "find what is saved, work out what changes, save it, answer". The code has
+   the same steps, in the same order, with a blank line between them.
+2. **Name what a value holds, not its part in the machinery.** `savedEarlier`, `customerBalances`, `newRefusals`. Not
+   `prepared`, `context`, `result`, `wrapper` or `holder`.
+3. **One word has one meaning.** When `record` is the read, the decision and the answer, rename two of them.
+4. **A name promises only what happens.** A method that works something out in memory is not called `save` or `record`.
+5. **Plain before clever.** Use a loop when the reader has to stop at `forEach(x::y)`. Use what the framework has before a
+   helper of your own. Add no type whose only job is to carry values from one method to the next line.
+6. **Faster but harder to read needs a measurement.** Keep it inside one method, and say in one line why it is there.
+7. **A simpler version keeps every check.** List what the old code refused or guarded, and keep the test of each. When a
+   check goes, say so and why.
+
+Then read the method aloud, using only its names. Where you have to add an explanation, change the name or the shape. A
+comment is not the fix.
+
+BAD: the reader has to open three classes to learn what is read and what is saved.
+
+```java
+Committed<Prepared> done = database.commit(tx -> {
+    RequestGroup group = new RequestGroup(ledger.findRecords(ids), balances.findAll(keys));
+    requests.forEach(group::record);
+    Prepared prepared = group.prepared();
+    writer.apply(tx, prepared);
+    return prepared;
+});
+return done.value().answers();
+```
+
+GOOD: the names say it.
+
+```java
+Batch saved = database.inTransaction(tx -> {
+    SavedPayments savedEarlier = payments.findByIds(paymentIds);
+    List<Balance> customerBalances = balances.findAll(customers);
+
+    Batch batch = new Batch(savedEarlier, customerBalances);
+    for (PaymentRequest request : requests) {
+        batch.add(request);
+    }
+
+    balances.saveAll(tx, batch.balanceChanges());
+    payments.insertAll(tx, batch.newPayments());
+    return batch;
+});
+return saved.answers();
+```
+
 ## SOLID, as checks
 
 | Principle | Ask | Fault | Fix |
@@ -120,3 +172,4 @@ With the tests green, and before the commit, answer these about the code just wr
 5. Would one more type, or the next likely requirement, be an addition and not an edit in several files?
 6. Does a requirement need everything here? Remove what none needs.
 7. Could the user explain why each class exists?
+8. Can someone who has never seen the code say what each method reads, changes and answers, from its names alone?
