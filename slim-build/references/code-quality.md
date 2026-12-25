@@ -31,8 +31,8 @@ file to do it. Code that has to be explained is not finished.
 
 1. **Say the method in plain words first:** "find what is saved, work out what changes, save it, answer". The code has
    the same steps, in the same order, with a blank line between them.
-2. **Name what a value holds, not its part in the machinery.** `savedEarlier`, `customerBalances`, `newRefusals`. Not
-   `prepared`, `context`, `result`, `wrapper` or `holder`.
+2. **Name what a value holds, not its part in the machinery.** `existingPayments`, `accountBalances`,
+   `refusedPayments`. Not `prepared`, `context`, `result`, `wrapper` or `holder`.
 3. **One word has one meaning.** When `record` is the read, the decision and the answer, rename two of them.
 4. **A name promises only what happens.** A method that works something out in memory is not called `save` or `record`.
 5. **Plain before clever.** Use a loop when the reader has to stop at `forEach(x::y)`. Use what the framework has before a
@@ -61,10 +61,10 @@ GOOD: the names say it.
 
 ```java
 Batch saved = database.inTransaction(tx -> {
-    SavedPayments savedEarlier = payments.findByIds(paymentIds);
-    List<Balance> customerBalances = balances.findAll(customers);
+    List<AccountBalance> accountBalances = balances.findAllForUpdate(tx, accountIds);
+    List<Payment> existingPayments = payments.findByIds(paymentIds);
 
-    Batch batch = new Batch(savedEarlier, customerBalances);
+    Batch batch = new Batch(existingPayments, accountBalances);
     for (PaymentRequest request : requests) {
         batch.add(request);
     }
