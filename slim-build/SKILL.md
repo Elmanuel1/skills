@@ -21,7 +21,9 @@ once: by the commit hook when it runs the full build, otherwise by you. Plan the
 ## Code
 
 1. **Search first.** Use what the starter code or standard library already has before writing a helper.
-2. **Names say what a thing means**, and one concept keeps one name in every layer. No `data`, `info` or `process`.
+2. **Names say what a thing means**, and one concept keeps one name in every layer. No `data`, `info` or `process`. A
+   stranger follows a method from its names alone: see "Write it to be read" in
+   [code quality](references/code-quality.md).
 3. **Flat control flow.** Return early. No nested `if`, and no `else` after a return.
 4. **Rules live with the data they read.** `invoice.isOverdue(today)`, not a helper that takes an invoice apart.
 5. **Pure core, thin edges.** Reading files, printing, HTTP and the clock stay at the edge. Logic takes values and

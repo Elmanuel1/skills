@@ -22,7 +22,9 @@ stranger would. When the user asks only for a review, report the findings, chang
 5. **Design.** Go through the SOLID table in code quality (`references/code-quality.md` in the `slim-build` skill) row
    by row, then "Pick the structure from the problem". A service that uses another entity's repository fails. Give each
    one PASS, or FAIL with the class that shows it. "Looks clean" is not an answer.
-6. **Reading.** Unclear names, nested conditions, duplicated logic, a layer or option nothing uses.
+6. **Reading.** Say what the main method of each service reads, changes and answers, from its names alone. Where you
+   have to open another file to know, that is a finding ("Write it to be read" in code quality). Then unclear names, one
+   word with two meanings, nested conditions, duplicated logic, a layer, type or option nothing needs.
 7. **Safety.** No secrets or personal data. Input is not trusted in SQL, shell commands or file paths.
 8. **Leftovers.** Debug output, dead code, unused dependencies, TODOs, generated files in git.
 
