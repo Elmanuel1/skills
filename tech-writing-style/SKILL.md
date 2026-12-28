@@ -89,6 +89,11 @@ Passive voice is acceptable when the actor is unknown or genuinely irrelevant ("
 
 **Cite the code on every concrete claim.** "The service uses JWT" → "The service uses JWT (issued at `POST /auth/login`, see `src/auth/routes.ts:42`)." Citations make claims verifiable.
 
+**Describe behaviour, not the tools that run it.** State inputs, outputs, limits and what happens on failure. Library calls and method names change with each version, so a doc that lists them goes stale. Name a tool only where the reader must act on it.
+
+BAD: "`Cache::open` calls `get_multiplexed_async_connection_with_config` with a 15 s `set_response_timeout`."
+GOOD: "Each stream reader holds one connection. A read with no reply within 15 s fails, and the reader reconnects after 1 s."
+
 **Show command output when it helps.** If running a command produces output the reader can sanity-check against, show it.
 
 ```
@@ -131,6 +136,12 @@ If a richer diagram is needed, leave a placeholder and note that a Mermaid or dr
 - **Inconsistent terminology.** Pick one name per concept and stick to it.
 - **Burying the lede.** First sentence of every section should carry the headline.
 - **Em dashes.** See the no-em-dashes skill.
+- **"Live" for the shop's editable data.** "Live catalog", "live tables", "live data" say nothing the reader can check. Name the thing: "the shop's catalog" (what the shop edits), "the current documents", against "the latest version" (what customers were sent).
+  BAD: "Customers never read the live catalog."
+  GOOD: "Customers read the version they were sent, never the shop's catalog."
+- **Lists of what the thing does not have.** A "left out", "not included" or "what it lacks" section names things the reader never expected, so it is noise. Describe what exists; mention an absence only when a reader would otherwise assume it is there.
+  BAD: "Left out on purpose: the message queue, the audit file, the retry table."
+  GOOD: (the section is deleted; the page shows only the four rules the design has)
 
 ## Final pass before delivery
 

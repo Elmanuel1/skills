@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: fix-wrong-draft
+expected_outcome: |
+  A rewritten article titled as the supplier's task, that corrects the roles (Owner, Admin and Staff can answer;
+  Viewer cannot), drops the jargon, status codes and the FAQ section (its questions become headings in the topic),
+  quotes the closed-order message and what to do, says declining needs no account, and passes the check script; the
+  run's reply lists the factual errors it fixed.

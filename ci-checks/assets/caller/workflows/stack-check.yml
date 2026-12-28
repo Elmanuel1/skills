@@ -1,0 +1,24 @@
+name: Stack check
+
+# Fails a pull request that makes a stack of more than three open pull requests (its code is in the actions repo).
+# It runs on every base branch, because a stacked pull request can target the branch below it.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: stack-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  stack:
+    name: Three or fewer in a stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the stack check
+        uses: your-org/your-actions/stack-check@<full commit hash> # v1.0.0

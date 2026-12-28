@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: engineer-notes-rewrite
+expected_outcome: |
+  A help article about accepting new lines automatically, written for suppliers with none of the engineering
+  terms in the notes, that explains what it does for one order, how to turn it on and off with the exact labels,
+  that turning it off or on does not change lines already answered or pending, that the order email still arrives,
+  who can change it, and ends with the support email.

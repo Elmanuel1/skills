@@ -1,0 +1,60 @@
+# When a change to this repository calls for a skill. Each rule is one trigger; the fields are described on Rule in ai-checks/rules.py.
+# A skill missed on a pull request is a rule to add here.
+
+tests = '(^|/)test_[^/]+\.py$'
+# Only high-stakes skips need the user's OK: one of these skills, any skill on a change to one of the risky paths, or any skill on a change no reviewer reads.
+# The reviewer judges every other reason.
+required = ["pr-body", "security", "review", "stage-testing"]
+# What adds a version, and so decides what the other repositories are offered.
+risky_paths = '^versions/|^\.github/workflows/version\.yml$'
+# The plans are in the app's repository, so none is expected here.
+plans = '^\.specs/[^/]+/'
+
+# The kinds of change that must meet at least one requirement, with its ID. Nothing replaces it.
+requirements = ["a feature"]
+
+[kinds]
+# Anything but a document.
+"a feature" = '^(?!.*\.md$)'
+
+[checks]
+all = ["Script checks", "/code-review", "code-design", "sql-transactions", "Bugs", "Architecture", "Complexity", "Duplication", "Stage skills", "Security", "Removals"]
+"a feature" = ["Script checks", "/code-review", "code-design", "Bugs", "Architecture", "Complexity", "Duplication", "Stage skills", "Security"]
+
+[[rule]]
+skill = "pr-body"
+why = "a description a reader can follow"
+path = '.'
+tests = true
+
+[[rule]]
+skill = "design"
+why = "agreeing the approach before building it"
+design = true
+path = '^(?!.*\.md$)'
+tests = true
+
+[[rule]]
+skill = "security"
+why = "keeping out anyone who should not see or change data"
+path = '^(?!.*\.md$)'
+tests = true
+
+[[rule]]
+skill = "review"
+why = "a second look by someone who did not write it"
+path = '^(?!.*\.md$)'
+tests = true
+section = "Reviews"
+rounds = true
+
+[[rule]]
+skill = "stage-testing"
+why = "proof that another repository can run the changed action, before it merges"
+path = '^(ai-checks|stack-check)/'
+# The action runs its tests in the calling repository, so a broken one stops every caller.
+tests = true
+section = "Staging verification"
+evidence = "api"
+# A failed or open case, or no link to a pull request in another repository that uses the checks.
+rejects = '(?im)\A(?!(?:.|\n)*https://github\.com/your-org/(?:your-app|your-web-app)/pull/\d)|^(?!\s*\|).*\bnot (yet )?(verified|deployed)\b|\A\W*(pending|not yet|to record)\b|(?-i:\bFAILS\b|[|:]\W*FAIL\b)'

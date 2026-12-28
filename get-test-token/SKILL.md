@@ -1,14 +1,7 @@
 ---
 name: get-test-token
 description: Generate an access token (JWT) for testing — exchange a username + password for a real auth token from the project's auth provider, then print it so the engineer can paste it into curl, Postman, or shell env vars. Knows how to talk to Supabase, Auth0, Cognito, and any standard OAuth2 password-grant endpoint. Use whenever the user says "get me a test token", "I need a JWT to test the API", "exchange these credentials for a token", "generate an auth token for testing", or whenever you're about to run an authenticated API call against a staging/dev environment and the user hasn't already pasted a token. Also use when a Story file's Test plan references this skill by name.
-allowed-tools:
-  - Read
-  - Write
-  - Bash
-  - WebFetch
-  - AskUserQuestion
-  - mcp__workspace__bash
-  - mcp__workspace__web_fetch
+allowed-tools: Read Write Bash WebFetch AskUserQuestion mcp__workspace__bash mcp__workspace__web_fetch
 ---
 
 # Get Test Token
@@ -30,7 +23,7 @@ provider URL changes or the response shape moves, every Story is wrong.
 
 This skill solves that by being the **one** place that knows how to
 exchange credentials for a token. Story Test plans say "use the
-**get-test-token** skill with email `vendor-test@example.com`"; the
+**get-test-token** skill with email `customer-test@example.com`"; the
 skill handles the rest.
 
 ## Hard preconditions
@@ -51,7 +44,7 @@ skill handles the rest.
 
 ### Step 1 — Identify the auth provider and environment
 
-If the user already named the provider and env (e.g. "get a vendor token
+If the user already named the provider and env (e.g. "get a customer token
 for staging Supabase"), proceed. Otherwise ask via `AskUserQuestion`:
 
 - **Provider:** Supabase / Auth0 / Cognito / OAuth2 password grant /
@@ -184,7 +177,7 @@ Use it:
 
 Decoded claims:
   sub  : <user-id>
-  email: vendor-test@example.com
+  email: customer-test@example.com
   exp  : 2026-04-25T20:18:04Z (in 59m)
   iss  : https://abcdefg.supabase.co/auth/v1
   ...
@@ -237,8 +230,8 @@ this file. If a secret is required and isn't in env, ask the user.
 
 ## Examples of when this skill should fire
 
-- "I need a JWT to test `POST /v1/vendor/invitations`."
-- "Get me a vendor token for staging — email `vendor-test@example.com`."
+- "I need a JWT to test `POST /v1/orders`."
+- "Get me a customer token for staging — email `customer-test@example.com`."
 - "Exchange these credentials for a token: `acme@example.com` /
   `correct-horse-battery-staple`."
 - A Story file's Test plan section says "use the **get-test-token**

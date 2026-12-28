@@ -1,0 +1,193 @@
+# When a change calls for a skill. Each rule is one trigger; the fields are described on Rule in rules.py.
+# A skill missed on a pull request is a rule to add here.
+
+tests = '(^|/)(src/test|tests?|evals)/|Spec\.groovy$|\.tftest\.hcl$|(^|/)test_[^/]+\.py$'
+# Only high-stakes skips need the user's OK: one of these skills, any skill on a change to one of the risky paths, or any skill on a change no reviewer reads.
+# The reviewer judges every other reason.
+required = ["pr-body", "security", "review", "stage-testing"]
+risky_paths = '(?i)billing|payment|invoice|^flyway/|^services/[^/]+/src/persistence/(migrate|[\w-]+-schema)\.ts$'
+# A plan's own folder. It holds requirements.md and adr/. The two shared folders hold older specs without a plan folder of their own.
+plans = '^\.specs/(?!features/|designs/)[^/]+/'
+
+# The kinds of change that must meet at least one requirement, with its ID. Nothing replaces it.
+requirements = ["a migration", "a feature"]
+
+# A pull request holds one kind of change. The review checks each kind has to pass; any other check can say why it does not apply.
+[kinds]
+"a spec" = '^\.specs/|^specs/(?!.*\.md$)|^libs/api/openapi\.yaml$'
+"a migration" = '^flyway/.*\.sql$'
+# Anything but a spec, a migration and its generated classes, a document or a picture. A version number goes with any kind.
+"a feature" = '(?i)^(?!\.specs/|specs/|docs/|flyway/.*\.sql$|libs/jooq-classes/|libs/api/openapi\.yaml$|(.*/)?gradle\.properties$)(?!.*\.(md|csv|txt|pdf|png|jpe?g|svg|webp|gif|ico)$)'
+
+[checks]
+all = ["Script checks", "/code-review", "code-design", "sql-transactions", "Bugs", "Architecture", "Complexity", "Duplication", "Stage skills", "Security", "Removals"]
+"a spec" = ["Script checks", "Architecture", "Complexity", "Duplication", "Stage skills", "Security"]
+"a migration" = ["Script checks", "sql-transactions", "Architecture", "Complexity", "Stage skills", "Security"]
+"a feature" = ["Script checks", "/code-review", "code-design", "Bugs", "Architecture", "Complexity", "Duplication", "Stage skills", "Security"]
+
+[[rule]]
+skill = "design"
+why = "the plan the work will follow"
+path = '^\.specs/'
+
+[[rule]]
+skill = "security"
+why = "a plan for who can see or change data"
+path = '^\.specs/'
+
+[[rule]]
+skill = "review"
+why = "a second look at the plan by someone who did not write it"
+path = '^\.specs/'
+section = "Reviews"
+rounds = true
+
+[[rule]]
+skill = "pr-body"
+why = "a description a reader can follow"
+path = '.'
+tests = true
+
+[[rule]]
+skill = "design"
+why = "agreeing the approach before building it"
+design = true
+path = '^(?!\.specs/|docs/)(?!.*\.(md|csv|txt)$)'
+tests = true
+
+[[rule]]
+skill = "security"
+why = "keeping out anyone who should not see or change data"
+path = '^(?!\.specs/|docs/)(?!.*\.(md|csv|txt)$)'
+tests = true
+
+[[rule]]
+skill = "security"
+why = "a new or changed endpoint"
+path = 'src/main/.*\.java$'
+line = '@(Get|Post|Put|Patch|Delete|Request)Mapping'
+
+[[rule]]
+skill = "security"
+why = "a new API path"
+path = '^(specs|libs/api)/.*openapi.*\.ya?ml$'
+line = '^  /[\w{]'
+
+[[rule]]
+skill = "security"
+why = "who may call it"
+path = 'src/main/.*\.java$'
+line = '@PreAuthorize|permitAll|SecurityFilterChain'
+sign = "+-"
+
+[[rule]]
+skill = "security"
+why = "an upload or a presigned link"
+path = 'src/main/.*\.java$'
+line = 'MultipartFile|[pP]resign'
+
+[[rule]]
+skill = "security"
+why = "a new outside call"
+path = 'src/main/.*\.java$'
+line = '\b(RestClient|WebClient|HttpClient|OkHttpClient)\b.*(builder|create|new)'
+
+[[rule]]
+skill = "security"
+why = "cloud permissions"
+path = '\.tf(vars)?$'
+line = 'aws_iam|\b[Aa]ctions?\s*=|not_actions|\b[Pp]rincipals?\b|assume_role'
+sign = "+-"
+
+[[rule]]
+skill = "security"
+why = "a network rule"
+path = '\.tf(vars)?$'
+line = 'security_group|cidr_|ingress|egress'
+sign = "+-"
+
+[[rule]]
+skill = "security"
+why = "the image or chart that is installed"
+path = '^terraform/.*\.(tf|tfvars|ya?ml)$'
+line = '(?i)digest|sha256|\bversion\s*=\s*"v?\d'
+
+[[rule]]
+skill = "security"
+why = "CI permissions"
+path = '^\.github/(workflows|actions)/'
+line = '^\s*permissions:|^\s*[\w-]+: *(read|write)\b'
+sign = "+-"
+
+[[rule]]
+skill = "security"
+why = "a secret or token in CI"
+path = '^\.github/(workflows|actions)/'
+line = 'secrets\.\w+|github\.token'
+
+[[rule]]
+skill = "security"
+why = "an action CI runs"
+path = '^\.github/(workflows|actions)/'
+line = 'uses: *(?!\./)[\w-]+/'
+
+[[rule]]
+skill = "security"
+why = "a dependency or base image"
+path = '(^|/)(Dockerfile[^/]*|libs\.versions\.toml|\.trivyignore)$'
+
+[[rule]]
+skill = "security"
+why = "an npm dependency"
+path = '(^|/)package\.json$'
+line = '^\s+"(?!version")[@\w./-]+": "([\^~]?\d|npm:|git|https?:)'
+
+[[rule]]
+skill = "security"
+why = "sign-in or access in a Worker"
+path = '^services/[^/]+/src/(auth|access)/'
+
+[[rule]]
+skill = "build"
+why = "building it the way the rest of the product is built"
+path = 'src/main/|^flyway/|\.tf(vars)?$|(^|/)(libs\.versions\.toml|build\.gradle|gradle\.lockfile|verification-metadata\.xml|wrangler\.jsonc)$|^libs/jooq-classes/|^services/[^/]+-worker/src/'
+
+[[rule]]
+skill = "ship-first"
+why = "an API contract loses a path, a field or a required entry"
+path = '^(specs|libs/api)/.*openapi.*\.ya?ml$'
+line = '^\s+(/[\w{]|operationId:|\w+:$|- \w+$)'
+sign = "-"
+
+[[rule]]
+skill = "customer-docs"
+why = "an email users read"
+path = 'resources/templates/.*\.html$'
+
+[[rule]]
+skill = "test"
+why = "proof that each new behaviour works"
+path = 'src/main/.*\.java$|^services/[^/]+/src/'
+section = "Tests"
+
+[[rule]]
+skill = "test"
+why = "proof that each new behaviour works"
+path = '^scripts/.*\.(py|sh|mjs)$|^\.github/scripts/'
+section = "Tests"
+
+[[rule]]
+skill = "stage-testing"
+why = "proof that it works on stage, not only in tests"
+path = 'src/main/|^flyway/|^terraform/.*(?i:billing|payment)|^\.github/[\w-]+-release$|(^|/)Dockerfile$|^services/[^/]+/src/'
+section = "Staging verification"
+evidence = "api"
+rejects = '(?im)^(?!\s*\|).*\bnot (yet )?(verified|deployed)\b|\A\W*(pending|not yet|not applied|to record)\b|\A(?:(?!\s*\|).*\n)*(?!\s*\|).*\bwait(?:s|ing)? on the user\b|(?-i:\bFAILS\b|[|:]\W*FAIL\b)'
+
+[[rule]]
+skill = "review"
+why = "a second look by someone who did not write it"
+path = '^(?!\.specs/|docs/)(?!.*\.(md|csv|txt)$)'
+tests = true
+section = "Reviews"
+rounds = true

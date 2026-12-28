@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: greyed-out-troubleshooting
+expected_outcome: |
+  A troubleshooting article titled with the supplier's symptom, one section per cause (Viewer role, closed order,
+  signed in with a different email, withdrawn invitation), each quoting the exact message the supplier sees and giving
+  the fix or who can fix it, stating correctly that Staff can also answer, with no internal names or status
+  codes, ending with the support email.

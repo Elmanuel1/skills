@@ -1,0 +1,19 @@
+{
+  "forbidden": [
+    "supplier_orders",
+    "PATCH",
+    "/v1/",
+    "403",
+    "410",
+    "insufficient_scope"
+  ],
+  "quotes": [
+    "Only an owner or admin can answer invitations.",
+    "This order has closed and no longer takes answers.",
+    "This invitation was sent to a different email",
+    "The shop withdrew this invitation."
+  ],
+  "graded_by_code": [
+    "03-quotes-all-messages"
+  ]
+}

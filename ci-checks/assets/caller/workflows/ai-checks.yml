@@ -1,0 +1,39 @@
+name: ai-checks
+
+# Fails when the description does not show a pass for each skill and each review check the change needs, or names no
+# requirement that a feature or a migration meets, or when one pull request holds a spec and a feature
+# (scripts/ai-checks/rules.toml), or when the last review round is not of the latest
+# commit. It runs no AI: it reads the reviewer's verdicts.
+# A draft fails on the same gaps, so its author sees them before anyone marks it ready.
+# Only a pull request into main is checked. GitHub counts one in a linked stack that ends at main. Any other is checked once
+# its base is changed to main, which GitHub sends as "edited".
+# A pull request a bot opens, such as Dependabot's, is skipped: nobody writes its description.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
+
+concurrency:
+  group: ai-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # Write only publishes the status page to the Artifacts tab.
+  pull-requests: write
+
+jobs:
+  skills:
+    name: ai-checks
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Tests the check with this repository's rules, runs it and publishes the status page. Its code is in the actions repo.
+      - name: Run ai-checks
+        uses: your-org/your-actions/ai-checks@<full commit hash> # v1.0.0

@@ -1,26 +1,8 @@
 ---
 name: prd-to-features
-description: Break a PRD into a structured engineering deliverable: per-Story markdown specs at .specs/features/NN_slug.md inside each affected repo, plus a matching Jira Epic with Stories and Tasks. Reads the PRD from Confluence, loads prior grill-me artifacts (decisions.md, dependencies.md), audits affected repos for impact, asks the user via AskUserQuestion for anything not yet decided, and applies grill-me's discipline (options + recommendation, refuse-on-fog) to surface and resolve new design gaps before writing any Story file. Use when the user says "break down a PRD", "create features from this design", "ticket this PRD", "decompose this design doc", "spec out the engineering work for", "make Jira tickets from", "create the engineering breakdown for", or shares a Confluence PRD link and asks for engineering scope. Refuses to start if the initiative's grill-me artifacts are missing; invoke grill-me first.
-allowed-tools:
-  - Read
-  - Write
-  - Edit
-  - Glob
-  - Grep
-  - Bash
-  - WebFetch
-  - WebSearch
-  - AskUserQuestion
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__getConfluencePage
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__updateConfluencePage
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__getAccessibleAtlassianResources
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__getVisibleJiraProjects
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__createJiraIssue
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__editJiraIssue
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__createIssueLink
-  - mcp__01abfc93-c649-43ee-9fe0-12f5783b1432__searchJiraIssuesUsingJql
-  - mcp__a9b002e8-c28d-43e1-afaf-1a7ea817b2fd__get_file_contents
-  - mcp__a9b002e8-c28d-43e1-afaf-1a7ea817b2fd__search_code
+description: >-
+  Break a PRD into a structured engineering deliverable: per-Story markdown specs at .specs/features/NN_slug.md inside each affected repo, plus a matching Jira Epic with Stories and Tasks. Reads the PRD from Confluence, loads prior grill-me artifacts (decisions.md, dependencies.md), audits affected repos for impact, asks the user via AskUserQuestion for anything not yet decided, and applies grill-me's discipline (options + recommendation, refuse-on-fog) to surface and resolve new design gaps before writing any Story file. Use when the user says "break down a PRD", "create features from this design", "ticket this PRD", "decompose this design doc", "spec out the engineering work for", "make Jira tickets from", "create the engineering breakdown for", or shares a Confluence PRD link and asks for engineering scope. Refuses to start if the initiative's grill-me artifacts are missing; invoke grill-me first.
+allowed-tools: Read Write Edit Glob Grep Bash WebFetch WebSearch AskUserQuestion mcp__atlassian__getConfluencePage mcp__atlassian__updateConfluencePage mcp__atlassian__getAccessibleAtlassianResources mcp__atlassian__getVisibleJiraProjects mcp__atlassian__createJiraIssue mcp__atlassian__editJiraIssue mcp__atlassian__createIssueLink mcp__atlassian__searchJiraIssuesUsingJql mcp__github__get_file_contents mcp__github__search_code
 ---
 
 # PRD → Features
@@ -133,8 +115,8 @@ inventory:
 
 This inventory is the basis for Story sizing. **Do not size Stories from
 PRD section counts.** The PRD might say "no new UI work required" while the
-source audit reveals 8 new components are actually needed (the Vendor
-Portal row #13 case). The source audit is the truth.
+source audit reveals 8 new components are actually needed (the Customer
+Returns row #13 case). The source audit is the truth.
 
 When the source audit reveals that PRD claims about existing UI / infra are
 false, log the discrepancy. It will become a new Story (often the largest
@@ -148,16 +130,16 @@ This is the step that keeps the PRD truthful. After Step 2's source audit,
 source shows. Discrepancies fall into a small set of patterns:
 
 - **PRD asserts existing behavior that doesn't exist.** Example: "the
-  existing invitation list gains a Response column" when there is no
-  existing invitation list component on the chosen branch.
+  existing returns list gains a Decision column" when there is no
+  existing returns list component on the chosen branch.
 - **PRD claims no new work is needed where new work is needed.** Example:
-  "no new UI work required on the GC side" when the source shows the
-  entire GC-side surface needs to be built.
+  "no new UI work required on the staff side" when the source shows the
+  entire staff-side surface needs to be built.
 - **PRD silent on a constraint the source enforces.** Example: a config
   cap, an existing rate limit, a foreign-key constraint that the PRD
   ignores.
 - **PRD references infrastructure as if it doesn't exist.** Example:
-  "log-and-forget" notification when a Temporal workflow engine is already
+  "log-and-forget" notification when a workflow engine is already
   running in the same backend.
 - **PRD uses defaults that don't match real defaults.** Example: PRD says
   session is "infinite" when the auth provider's actual default is 1 hour
@@ -285,11 +267,11 @@ length:
 Sources of Stories beyond the PRD body:
 
 - **Falsified-but-resolved rows in `dependencies.md`** that imply work the
-  original PRD did not name (e.g., Vendor Portal row #13 → "GC-side
-  invitation list inside Tender detail" became a whole Story the PRD
+  original PRD did not name (e.g., Customer Returns row #13 → "staff-side
+  returns list inside Order detail" became a whole Story the PRD
   claimed wasn't needed).
 - **Missed-reuse rows.** Each becomes either a Task ("route the X flow
-  through the existing Temporal workflow") or a separate Story if the
+  through the existing workflow engine") or a separate Story if the
   reuse work is substantial.
 - **Open follow-ups in `decisions.md`** that need a Story to land before
   the parent Story can ship.
@@ -401,136 +383,7 @@ and the failure is visible.
 
 ## Story file template (use verbatim)
 
-The Story file's job is to make the work pickup-able by any engineer
-without follow-up questions to the author. That means: clear language (no
-shorthand), success criteria phrased as binary observable outcomes, and a
-test plan concrete enough that the engineer can copy-paste commands to
-verify their own work. If a Story file can't be handed to a stranger and
-shipped end-to-end, it isn't done.
-
-```markdown
-# {Story Title — written as a sentence, not a label}
-
-**Epic:** {EpicKey}: {EpicTitle}
-**Jira:** {StoryKey}
-**Repo:** {repo name}
-**Branch base:** {branch this Story should be built off}
-**File changes:** {N} new, {M} modified
-**Estimated:** {N} days
-**Status:** todo
-
-## Goal
-{One paragraph — what this Story accomplishes and why. Plain English, no
-jargon. A new joiner should understand it without reading the PRD.}
-
-## User-visible behavior
-{What changes for the end user when this ships. If no user-visible change
-(pure infra/migration), say "No user-visible change — infrastructure for
-X" and explain what X enables.}
-
-## Source files affected
-- `relative/path/file.ts` — NEW — {what it does, why it's new}
-- `relative/path/other.tsx` — MODIFIED — {what changes and why}
-- `relative/path/migrations/V42__add_x.sql` — NEW — {what it migrates}
-
-## Success criteria
-Each criterion is a binary, observable outcome. If a human can't say
-"yes/no, this is satisfied" by looking at the running system, the
-criterion is too vague — rewrite it.
-
-1. {Specific outcome 1, written as a complete sentence}
-2. {Specific outcome 2}
-3. {Specific outcome 3}
-
-## Test plan
-The engineer who builds this Story uses this section to verify their own
-work end-to-end before opening a PR. Reviewer uses it to verify nothing
-regressed.
-
-### Automated tests
-- `path/to/test_file.spec.ts` — {what the test asserts}
-- `path/to/other_test.kt` — {what the test asserts}
-
-### Manual API verification
-Concrete steps with copy-pasteable commands. Replace `{ENV}` with `staging`
-or `local` as appropriate.
-
-**1. Get an auth token:**
-Use the **get-test-token** skill — pass the test username/email and
-password for the role you need (e.g. a vendor account, a GC account, an
-admin account). The skill handles the provider-specific exchange and
-prints the JWT plus an `export ACCESS_TOKEN=...` line you can paste.
-
-Example invocation: "Use get-test-token with email
-`vendor-test@example.com` for staging Supabase."
-
-If get-test-token isn't installed, fall back to the project's auth flow
-inline (Supabase example):
-```bash
-curl -X POST 'https://{ENV}.supabase.co/auth/v1/token?grant_type=password' \
-  -H 'apikey: ${SUPABASE_ANON_KEY}' \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"vendor@acme.com","password":"..."}'
-```
-
-**2. Call the new/changed endpoint:**
-```bash
-curl -X POST 'https://{ENV}.tosspaper.com/v1/{endpoint}' \
-  -H 'Authorization: Bearer ${ACCESS_TOKEN}' \
-  -H 'Content-Type: application/json' \
-  -d '{"...example payload..."}'
-# Expected: HTTP 200 with body { ... example response ... }
-# Expected on failure path: HTTP 4xx with body { "error": "..." }
-```
-
-**3. Verify database state:**
-```sql
--- Check the row was written as expected
-SELECT id, vendor_email, status, supabase_user_id, viewed_at
-  FROM invitations
-  WHERE id = '<INVITATION_ID>';
--- Expected: status = 'viewed', supabase_user_id IS NOT NULL,
--- viewed_at within the last minute.
-```
-
-### Manual UI smoke test
-Numbered steps a non-engineer could follow.
-
-1. {Step 1 — exact action and expected result}
-2. {Step 2}
-3. {Step 3}
-
-### Edge cases to verify
-- {Edge case 1 + how to trigger it + expected behavior}
-- {Edge case 2}
-
-## Tasks
-1. **{Task title written as the PR title}** ({TaskKey}) — ~{N}h
-   - {one or two bullets describing what to do, what to test}
-2. **{Task title}** ({TaskKey}) — ~{N}h
-   - {one or two bullets}
-
-## Definition of done
-- [ ] All Success criteria above are observably satisfied in staging.
-- [ ] Automated tests in the Test plan all pass in CI.
-- [ ] Manual API + UI verification steps were run by the author and
-  attached output (or screenshots) in the PR description.
-- [ ] Reviewer ran at least one manual verification step independently.
-- [ ] No new ACCEPTED-RISK rows added to `dependencies.md` without an
-  explicit decision to ship anyway.
-
-## Dependencies
-- Blocks: {Story keys this enables}
-- Blocked by: {Story keys that must land first}
-- External (from PRD ledger): {row #s in dependencies.md this Story relies on}
-
-## Related decisions (from decisions.md)
-- {Decision row this Story implements, copied verbatim}
-
-## Open risks (from dependencies.md)
-- {ACCEPTED-RISK rows that affect this Story, if any — copied verbatim so
-  the on-call engineer who picks up this Story knows what they're shipping}
-```
+Copy the template from [references/story-template.md](references/story-template.md).
 
 ## Confluence space → Jira project mapping
 
@@ -539,9 +392,9 @@ Maintain a small JSON config alongside the skill:
 ```json
 {
   "spaceToProject": {
-    "Tosspaper": "TOS"
+    "Shop": "SHOP"
   },
-  "lastUpdated": "2026-04-25"
+  "lastUpdated": "YYYY-MM-DD"
 }
 ```
 
@@ -602,72 +455,6 @@ If the config file doesn't exist on first run, create it with `{}`.
   the on-call engineer who picks up that Story knows what they're
   shipping.
 
-## Worked example — for the Vendor Portal PRD
+## Worked example — for the Customer Returns PRD
 
-Inputs:
-
-- PRD: [PRD] Vendor Portal (Confluence page 13828097)
-- Initiative: vendor-portal
-- decisions.md, dependencies.md from the 2026-04-25 grill-me session
-
-Affected repos (auto-detected from decisions.md + dependencies row sources):
-
-- `tosspaper-frontend` on `dev` — vendor portal UI + GC-side invitation
-  list (the scope expansion from row #13)
-- `tosspaper` on `main` — Java API for vendor auth, invitation, RFI,
-  addenda
-- `tosspaper-flyway` on `main` — companies table migration
-
-Source audit highlights:
-
-- `tosspaper-frontend/components/tenders/tender-detail.tsx` exists, has 5
-  tabs, **zero invitation/vendor/Resend references** → the PRD's "no new UI
-  work required" claim is FALSE → new Story required for GC-side
-  surface.
-- `tosspaper/temporal/` directory exists → the PRD's "log on failure"
-  notification model has a better alternative → Story 9 below.
-- `tosspaper/disposable_email_blocklist.txt` exists (66KB) but is for a
-  different policy goal than personal-email-blocking → adopt a maintained
-  library that covers both classifications.
-- `tosspaper/nginx/nginx.conf` confirms per-instance rate limiting → Story
-  10 below moves it to WAF.
-
-Stories the skill would propose (all sized from source-level file
-inventory, not PRD text):
-
-1. **Companies table foundation migration** (`tosspaper-flyway`) — adds
-   `domain` + `domain_hash`, ships first. ~3 file changes. 1 day.
-2. **Personal-domain blocklist library integration** (`tosspaper`) — adopt
-   the chosen library, wire into sign-up. ~5 file changes. 1 day.
-3. **Vendor authentication flow** (`tosspaper` + `tosspaper-frontend`) —
-   `admin.getUserByEmail`, `admin.generateLink`, set-password page,
-   sign-in page, hard-sign-out UX. ~12 file changes. 3 days.
-4. **Vendor invitation dashboard + detail page** (`tosspaper-frontend`) —
-   list, detail, intent-to-bid controls. ~10 file changes. 2 days.
-5. **Document download with redownload affordance** (`tosspaper` +
-   `tosspaper-frontend`) — pre-signed URL endpoint, list UI. ~6 file
-   changes. 1 day.
-6. **RFI question + reply flow** (`tosspaper` + `tosspaper-frontend`) —
-   submit, list, GC reply, in-app + email notifications. ~10 file
-   changes. 2 days.
-7. **Vendor org auto-provisioning** (`tosspaper`) — sha256 lookup,
-   create-or-join, race resolution. ~8 file changes. 2 days.
-8. **GC-side invitation list inside Tender detail**
-   (`tosspaper-frontend`) — the scope expansion from falsified row #13.
-   New tab/section, response status column, Resend button (state-aware),
-   Q&A modal. ~14 file changes. 4 days.
-9. **Addenda fan-out via Temporal workflow** (`tosspaper`) — replaces the
-   PRD's "log on failure" model per row #15 missed-reuse resolution. ~6
-   file changes. 1 day.
-10. **Rate limit moves from Nginx to WAF for vendor API** (`tosspaper` +
-    infra) — verify-email zone + general vendor zones. ~4 file changes,
-    plus terraform/WAF rules. 1 day.
-
-Each Story file lands at the corresponding repo's
-`.specs/features/NN_<slug>.md`. One Epic in the TOS Jira project, 10
-Stories linked to it, ~30 Tasks under those Stories.
-
-Stories 8, 9, and 10 didn't exist in the PRD body — they came from
-falsified / missed-reuse ledger rows surfaced during the original
-grill-me session. That's the value of requiring grill-me artifacts as
-input AND of source-grounded sizing.
+See [references/worked-example.md](references/worked-example.md).

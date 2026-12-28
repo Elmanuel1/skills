@@ -1,0 +1,25 @@
+{
+  "forbidden": [
+    "supplier_orders",
+    "PATCH",
+    "/v1/",
+    "403",
+    "404",
+    "410",
+    "insufficient_scope",
+    "RolePermissions"
+  ],
+  "bold": [
+    "Accept",
+    "Decline",
+    "Accept anyway",
+    "Also accept new lines on this order"
+  ],
+  "quotes": [
+    "This order has closed and no longer takes answers."
+  ],
+  "graded_by_code": [
+    "03-exact-bold-labels",
+    "07-quotes-closed-error"
+  ]
+}

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: supplier-accept-how-to
+expected_outcome: |
+  A how-to help article for suppliers titled with the task, that says in its first sentences what accepting and
+  declining do, gives seven or fewer numbered steps with the exact bold button labels, says Owner, Admin and
+  Staff can answer and Viewer cannot, explains an order line in plain words, quotes the error messages the
+  supplier can see with what to do, contains no internal names or status codes, and ends with the support email.
