@@ -1,0 +1,45 @@
+name: ai-checks
+description: Fails when a pull request's description lacks a pass for each skill and each review check its change needs. It runs no AI.
+
+# The caller checks out its own repository first, and grants contents: read and pull-requests: write.
+runs:
+  using: composite
+  steps:
+    # The files find the caller's rules, plans and Gherkin files from this folder.
+    - name: Put the check beside the caller's rules
+      shell: bash
+      run: |
+        if [ ! -f scripts/ai-checks/rules.toml ]; then
+          echo "::error::ai-checks needs this repository's rules in scripts/ai-checks/rules.toml"
+          exit 1
+        fi
+        cp "$GITHUB_ACTION_PATH"/*.py "$GITHUB_ACTION_PATH"/page.html scripts/ai-checks/
+
+    - name: Test the check with the caller's rules
+      shell: bash
+      run: python3 -m unittest discover -s scripts/ai-checks
+
+    - name: Check the pull request
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" | jq -s add > "$RUNNER_TEMP/files.json"
+        gh api "repos/$REPO/pulls/$PR" -H "Accept: application/vnd.github.full+json" --jq ".body_html // empty" > "$RUNNER_TEMP/body.html"
+        python3 scripts/ai-checks/ai_checks.py "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/files.json" "$RUNNER_TEMP/body.html" "$RUNNER_TEMP/artifact.json"
+
+    # GitHub's Artifacts tab is a public preview: a failure here does not fail the check.
+    - name: Publish the status page to the Artifacts tab
+      # Also when the check failed: the page shows what to fix.
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        gh api -X PUT "repos/$REPO/pulls/$PR/artifacts/ai-checks" -H "X-GitHub-Api-Version: 2026-03-10" \
+          --input "$RUNNER_TEMP/artifact.json" --silent

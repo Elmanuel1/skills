@@ -1,0 +1,21 @@
+{
+  "forbidden": [
+    "supplier_order_members",
+    "auto_accept_lines",
+    "autoAcceptLines",
+    "PATCH",
+    "/v1/",
+    "account key",
+    "pending",
+    "confirmed",
+    "OrderRequestInsertService"
+  ],
+  "bold": [
+    "Also accept new lines on this order",
+    "Accept new lines automatically",
+    "Stop accepting new lines automatically"
+  ],
+  "graded_by_code": [
+    "03-exact-bold-labels"
+  ]
+}

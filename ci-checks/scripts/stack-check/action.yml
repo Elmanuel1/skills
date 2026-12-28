@@ -1,0 +1,18 @@
+name: Stack check
+description: Fails a pull request that makes a stack of more than three open pull requests.
+
+# The caller grants contents: read and pull-requests: read.
+runs:
+  using: composite
+  steps:
+    - name: Test the check
+      shell: bash
+      run: python3 -m unittest discover -s "$GITHUB_ACTION_PATH"
+
+    - name: Check the stack
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: python3 "$GITHUB_ACTION_PATH/stack_check.py" "$REPO" "$PR"

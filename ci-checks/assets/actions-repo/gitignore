@@ -1,0 +1,5 @@
+__pycache__/
+# Copied here by the action and the tests. The originals are in ai-checks/.
+/scripts/ai-checks/*
+!/scripts/ai-checks/rules.toml
+!/scripts/ai-checks/test_rules.py

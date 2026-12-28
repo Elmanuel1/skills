@@ -1,0 +1,42 @@
+name: Version
+
+# Tags each merge to main with the next version, because Dependabot offers other repositories only a tagged commit.
+on:
+  push:
+    branches: [main]
+
+# One at a time and none dropped, so two merges never take the same number and each gets one.
+concurrency:
+  group: version
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Tag the merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Write only adds the tag.
+      contents: write
+    steps:
+      - name: Check out every commit and tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag it with the next version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          version=$(python3 versions/next_version.py)
+          if [ -z "$version" ]; then
+            echo "This commit already has a version."
+            exit 0
+          fi
+          gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$version" -f "sha=$GITHUB_SHA" --silent
+          echo "$version $GITHUB_SHA"

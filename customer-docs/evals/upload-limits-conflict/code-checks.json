@@ -1,0 +1,12 @@
+{
+  "forbidden": [
+    "100 MB",
+    "ingestion"
+  ],
+  "bold": [
+    "Import product catalogs"
+  ],
+  "graded_by_code": [
+    "05-exact-labels"
+  ]
+}

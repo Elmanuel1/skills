@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test ai-checks with this repository's rules
+        run: |
+          cp ai-checks/*.py ai-checks/page.html scripts/ai-checks/
+          python3 -m unittest discover -s scripts/ai-checks
+
+      - name: Test the stack check
+        run: python3 -m unittest discover -s stack-check
+
+      - name: Test the version numbers
+        run: python3 -m unittest discover -s versions

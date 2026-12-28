@@ -1,9 +1,11 @@
 ---
 name: synthesize-tech-docs
-description: Write the engineering technical documentation for a new feature by synthesizing three required sources together — the PRD, the design doc, and the actual code. The PRD supplies the why, scope, and success metrics; the design doc supplies the UX intent and user flows; the code supplies ground truth on what's built. Produces a README, an architecture/system overview, and/or an API reference, saved as markdown locally with optional Confluence publishing. Use whenever a user is documenting a new feature and needs tech docs that carry full context, mentions "tech docs for a new feature", "engineering docs from the PRD, design, and code", "document this new feature using all our sources", "write engineering docs that match what we built and explain why", or shares a PRD + design + repo and asks for tech docs. The skill refuses to proceed with all three sources missing — a tech doc for a new feature without the PRD has no why, without the design has no UX intent, without the code has no truth. It also surfaces mismatches between PRD/design intent and code reality as explicit findings.
+description: Write the engineering technical documentation for a new feature by synthesizing three required sources together — the PRD, the design doc, and the actual code. The PRD supplies the why, scope, and success metrics; the design doc supplies the UX intent and user flows; the code supplies ground truth on what's built. Produces a README, an architecture/system overview, and/or an API reference, saved as markdown locally with optional Confluence publishing. Use whenever a user is documenting a new feature and needs tech docs that carry full context, mentions "tech docs for a new feature", "engineering docs from the PRD, design, and code", "document this new feature using all our sources", "write engineering docs that match what we built and explain why", or shares a PRD + design + repo and asks for tech docs. The skill refuses to proceed with all three sources missing — a tech doc for a new feature without the PRD has no why, without the design has no UX intent, without the code has no truth.
 ---
 
 # Synthesize Tech Docs
+
+> **SDLC docs, at the end of a change.** In the SDLC this runs from `reconcile-changes` after a change's last PR merges, never mid-implementation and never during an incident or bug fix. Add the SDD artifacts to the source set: the Spec (Global/Local) and the ADR(s) for the change, alongside the PRD, design, and code. Cite the ADR for the *why* behind a decision, and reconcile doc claims against the Spec's Acceptance Criteria. See the `sdlc` skill.
 
 Write the engineering documentation for a **new feature** by reading three sources together — the PRD, the design doc, and the actual code — and synthesizing them into docs that carry full context.
 
@@ -86,13 +88,13 @@ Use the `pdf` skill for PDF inputs and read markdown directly.
 
 ### 3. Survey the codebase
 
-Don't draft until you've built a structural map. Use the survey checklist in `references/codebase-survey.md`. The high-level steps:
+Don't draft until you've built a structural map. The high-level steps:
 
 1. **Project type** — manifest files (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, `Gemfile`). Note language(s), framework(s), declared scripts.
-2. **Directory map** — top two or three levels with what each folder holds. Use `scripts/dir_summary.sh`.
+2. **Directory map** — top two or three levels with what each folder holds.
 3. **Entry points** — `main.*`, `index.*`, `app.py`, `cmd/*/main.go`, etc.
-4. **API surface (if any)** — OpenAPI/Swagger files, GraphQL schemas, route registrations, gRPC `.proto`. Use `scripts/find_routes.sh`.
-5. **Config surface** — env vars, config files, secrets schema. Use `scripts/list_env_vars.sh`.
+4. **API surface (if any)** — OpenAPI/Swagger files, GraphQL schemas, route registrations, gRPC `.proto`. Search for the framework's route declarations.
+5. **Config surface** — env vars, config files, secrets schema. Search for every env var reference.
 6. **Data layer** — schemas, migrations, ORM models, DB clients.
 7. **Build/deploy** — Dockerfile, CI configs, Helm/Terraform/k8s manifests.
 8. **Existing docs** — partial READMEs, comments-as-docs, ADRs. Don't duplicate; extend or link.
@@ -121,14 +123,6 @@ Push back gently if a requested doc doesn't fit:
 
 ### 6. Draft each doc, weaving the three sources
 
-Read the relevant template in `references/`:
-
-- `references/readme-template.md` — README structure
-- `references/architecture-overview-template.md` — Architecture overview structure
-- `references/api-reference-template.md` — API reference structure
-
-Each template explains how to weave PRD context, design intent, and code reality into each section, with example phrasings.
-
 **Audience and emphasis differ across the three docs:**
 
 - **README → onboarding engineers.** What it is (one-line PRD summary) → how to run it locally (from code: scripts, env vars, docker) → where to look first (from code: directory map). Light on PRD/design, heavy on code.
@@ -148,7 +142,7 @@ Default local layout:
 └── api-reference.md
 ```
 
-For Confluence, follow `references/confluence-publishing.md`. Title format default:
+For Confluence, title format default:
 
 - `[Eng] <Service Name> — README`
 - `[Eng] <Service Name> — Architecture Overview`
@@ -184,17 +178,3 @@ Don't paraphrase the docs.
 - **Paraphrasing the code.** A doc that narrates every function is worse than one that names entry points and sends you to the source. Stay at *what does this system do*, not *what does this function do*.
 - **Skipping citations.** Every concrete claim should be traceable.
 - **Glossing over discrepancies.** They're the most valuable thing the doc surfaces — name them.
-
-## Reference files
-
-- `references/codebase-survey.md` — Survey checklist with patterns for popular stacks
-- `references/readme-template.md` — README structure with PRD/design/code weaving notes
-- `references/architecture-overview-template.md` — Architecture overview structure with cross-reference callout format
-- `references/api-reference-template.md` — API reference structure with per-endpoint format
-- `references/confluence-publishing.md` — Confluence publishing conventions
-
-## Bundled scripts
-
-- `scripts/find_routes.sh` — Find HTTP route declarations across common frameworks
-- `scripts/list_env_vars.sh` — Find every env var reference in the code
-- `scripts/dir_summary.sh` — Two-level directory tree with file counts

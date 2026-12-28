@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: upload-limits-conflict
+expected_outcome: |
+  A how-to for shops that states the limits the web app enforces (PDF only, up to 500 MB a file, 10 files at a
+  time), not the out-of-date 100 MB or ZIP and image types from the wiki, calls the run a product import, never an
+  ingestion, uses the exact screen labels, and tells the person who asked that the wiki is out of date.
